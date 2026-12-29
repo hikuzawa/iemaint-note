@@ -326,15 +326,19 @@ class _CostCalendarScreenState extends State<CostCalendarScreen> {
             // Recent logs in selected year
             Row(
               children: [
-                Text(
-                  l10n.yearLogsTitle(_selectedYear),
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                Expanded(
+                  child: Text(
+                    l10n.yearLogsTitle(_selectedYear),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 Text(
                   l10n.shortCount(yearLogs.length),
                   style: const TextStyle(

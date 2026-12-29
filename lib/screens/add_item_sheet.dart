@@ -383,17 +383,21 @@ class _AddItemSheetState extends State<AddItemSheet> {
         const SizedBox(height: 12),
         Row(
           children: [
-            Text(
-              _showAllPresets
-                  ? l10n.allPresetsHeader(kMaintenancePresets.length)
-                  : l10n.popularPresetsHeader(presets.length),
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+            Expanded(
+              child: Text(
+                _showAllPresets
+                    ? l10n.allPresetsHeader(kMaintenancePresets.length)
+                    : l10n.popularPresetsHeader(presets.length),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
               ),
             ),
-            const Spacer(),
+            const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
@@ -457,12 +461,17 @@ class _AddItemSheetState extends State<AddItemSheet> {
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           initialValue: _roomId,
+          isExpanded: true,
           decoration: InputDecoration(labelText: l10n.formRoomLabel),
           items: [
             for (final room in rooms)
               DropdownMenuItem(
                 value: room.id,
-                child: Text(l10n.roomName(room)),
+                child: Text(
+                  l10n.roomName(room),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
           ],
           onChanged: (v) {
@@ -486,12 +495,17 @@ class _AddItemSheetState extends State<AddItemSheet> {
               flex: 3,
               child: DropdownButtonFormField<CycleUnit>(
                 initialValue: _cycleUnit,
+                isExpanded: true,
                 decoration: InputDecoration(labelText: l10n.formUnitLabel),
                 items: [
                   for (final u in CycleUnit.values)
                     DropdownMenuItem(
                       value: u,
-                      child: Text(l10n.cycleUnitOptionLabel(u)),
+                      child: Text(
+                        l10n.cycleUnitOptionLabel(u),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                 ],
                 onChanged: (v) {
@@ -591,12 +605,17 @@ class _AddItemSheetState extends State<AddItemSheet> {
         const SizedBox(height: 12),
         DropdownButtonFormField<CostCategory>(
           initialValue: _costCategory,
+          isExpanded: true,
           decoration: InputDecoration(labelText: l10n.formCostCategoryLabel),
           items: [
             for (final c in CostCategory.values)
               DropdownMenuItem(
                 value: c,
-                child: Text(l10n.costCategoryLabel(c)),
+                child: Text(
+                  l10n.costCategoryLabel(c),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
           ],
           onChanged: (v) {

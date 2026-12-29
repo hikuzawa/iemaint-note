@@ -171,9 +171,9 @@ class AppL10n {
       if (days <= 0) return '当日のみ';
       return '$days日前・当日';
     }
-    if (days <= 0) return 'Due date only';
-    if (days == 1) return '1 day before & due date';
-    return '$days days before & due date';
+    if (days <= 0) return 'Due day only';
+    if (days == 1) return '1 day before';
+    return '$days days before';
   }
 
   String languageValueLabel(AppLanguage language) {

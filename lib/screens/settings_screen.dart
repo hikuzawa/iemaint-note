@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../l10n/app_l10n.dart';
 import '../models/maintenance_item.dart';
 import '../services/maintenance_store.dart';
 import '../services/notification_service.dart';
@@ -13,7 +14,7 @@ import '../services/pro_controller.dart';
 import '../services/schedule_calculator.dart';
 import '../theme/app_theme.dart';
 
-/// Screen 6 — 設定画面（CSVバックアップのみ・完全ローカル保存）。
+/// Screen 6 — Settings Screen (CSV-only backup, 100% local storage).
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.onOpenPresets});
 
@@ -22,6 +23,7 @@ class SettingsScreen extends StatelessWidget {
   static const String appVersionLabel = 'v1.0.0';
 
   Future<void> _exportCsv(BuildContext context) async {
+    final l10n = AppL10n.of(context);
     final store = context.read<MaintenanceStore>();
     final pro = context.read<ProController>();
     if (!pro.isPro) {
@@ -31,41 +33,41 @@ class SettingsScreen extends StatelessWidget {
     try {
       final dir = await getTemporaryDirectory();
       final stamp = ScheduleCalculator.formatIsoDate(DateTime.now());
-      final file = File('${dir.path}/iemaint_note_$stamp.csv');
-      await file.writeAsString(store.exportCsv());
+      final prefix = l10n.isEn ? 'homecare_note' : 'iemaint_note';
+      final file = File('${dir.path}/${prefix}_$stamp.csv');
+      await file.writeAsString(store.exportCsv(isEnglish: l10n.isEn));
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path)],
-          subject: '家メンテノート CSVバックアップ',
+          subject: l10n.csvShareSubject,
         ),
       );
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('CSVの書き出しに失敗しました')),
+          SnackBar(content: Text(l10n.csvExportFailed)),
         );
       }
     }
   }
 
   Future<void> _importCsv(BuildContext context) async {
+    final l10n = AppL10n.of(context);
     final store = context.read<MaintenanceStore>();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('CSVから復元しますか？'),
-        content: const Text(
-          '選んだCSVファイルの内容で現在のメンテ項目と履歴を置き換えます。保証書写真は端末内に残ったまま維持されます。',
-        ),
+        title: Text(l10n.csvImportDialogTitle),
+        content: Text(l10n.csvImportDialogBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('キャンセル'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: FilledButton.styleFrom(minimumSize: const Size(92, 40)),
-            child: const Text('ファイルを選ぶ'),
+            child: Text(l10n.csvChooseFileCta),
           ),
         ],
       ),
@@ -86,7 +88,7 @@ class SettingsScreen extends StatelessWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'アイテム${data.items.length}件・履歴${data.logs.length}件を復元しました',
+              l10n.csvImportSuccess(data.items.length, data.logs.length),
             ),
           ),
         );
@@ -94,13 +96,14 @@ class SettingsScreen extends StatelessWidget {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('CSVの復元に失敗しました: $e')),
+          SnackBar(content: Text(l10n.csvImportError(e))),
         );
       }
     }
   }
 
   Future<void> _pickReminderHour(BuildContext context) async {
+    final l10n = AppL10n.of(context);
     final store = context.read<MaintenanceStore>();
     final current = store.settings.reminderHour;
     const hours = [7, 8, 9, 10, 12, 18, 20];
@@ -114,11 +117,14 @@ class SettingsScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 18, 20, 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
               child: Text(
-                '通知する時間',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                l10n.reminderHourTitle,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             for (final h in hours)
@@ -141,14 +147,10 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Future<void> _pickPreReminderDays(BuildContext context) async {
+    final l10n = AppL10n.of(context);
     final store = context.read<MaintenanceStore>();
     final current = store.settings.preReminderDays;
-    const options = [
-      (0, '当日のみ'),
-      (1, '1日前・当日'),
-      (3, '3日前・当日'),
-      (7, '7日前・当日'),
-    ];
+    const dayOptions = [0, 1, 3, 7];
     final chosen = await showModalBottomSheet<int>(
       context: context,
       backgroundColor: AppColors.surface,
@@ -159,11 +161,62 @@ class SettingsScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 18, 20, 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
               child: Text(
-                '事前リマインド',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                l10n.preReminderTitle,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            for (final days in dayOptions)
+              ListTile(
+                title: Text(l10n.preReminderLabel(days)),
+                trailing: days == current
+                    ? const Icon(Icons.check_rounded, color: AppColors.primary)
+                    : null,
+                onTap: () => Navigator.pop(ctx, days),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (chosen != null) {
+      await store.updateSettings(
+        store.settings.copyWith(preReminderDays: chosen),
+      );
+    }
+  }
+
+  Future<void> _pickLanguage(BuildContext context) async {
+    final l10n = AppL10n.of(context);
+    final store = context.read<MaintenanceStore>();
+    final current = store.settings.language;
+    final options = [
+      (AppLanguage.system, l10n.languageSystemOption),
+      (AppLanguage.ja, '日本語'),
+      (AppLanguage.en, 'English'),
+    ];
+    final chosen = await showModalBottomSheet<AppLanguage>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+              child: Text(
+                l10n.languageTitle,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             for (final opt in options)
@@ -179,13 +232,12 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
     if (chosen != null) {
-      await store.updateSettings(
-        store.settings.copyWith(preReminderDays: chosen),
-      );
+      await store.updateSettings(store.settings.copyWith(language: chosen));
     }
   }
 
   Future<void> _pickEcPreference(BuildContext context) async {
+    final l10n = AppL10n.of(context);
     final store = context.read<MaintenanceStore>();
     final current = store.settings.preferredEc;
     final chosen = await showModalBottomSheet<EcPreference>(
@@ -198,16 +250,19 @@ class SettingsScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 18, 20, 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
               child: Text(
-                '消耗品の検索先（EC）',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                l10n.ecPreferenceTitle,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             for (final pref in EcPreference.values)
               ListTile(
-                title: Text(pref.label),
+                title: Text(l10n.ecPreferenceLabel(pref)),
                 trailing: pref == current
                     ? const Icon(Icons.check_rounded, color: AppColors.primary)
                     : null,
@@ -223,6 +278,7 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Future<void> _pickWeekStart(BuildContext context) async {
+    final l10n = AppL10n.of(context);
     final store = context.read<MaintenanceStore>();
     final current = store.settings.weekStartSunday;
     final chosen = await showModalBottomSheet<bool>(
@@ -235,22 +291,25 @@ class SettingsScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 18, 20, 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
               child: Text(
-                'カレンダーの週の始まり',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                l10n.weekStartTitle,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             ListTile(
-              title: const Text('日曜日'),
+              title: Text(l10n.sunday),
               trailing: current
                   ? const Icon(Icons.check_rounded, color: AppColors.primary)
                   : null,
               onTap: () => Navigator.pop(ctx, true),
             ),
             ListTile(
-              title: const Text('月曜日'),
+              title: Text(l10n.monday),
               trailing: !current
                   ? const Icon(Icons.check_rounded, color: AppColors.primary)
                   : null,
@@ -277,35 +336,40 @@ class SettingsScreen extends StatelessWidget {
   }
 
   void _showProDialog(BuildContext context) {
+    final l10n = AppL10n.of(context);
     final pro = context.read<ProController>();
+    final price = pro.priceLabelFor(isEnglish: l10n.isEn);
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(
           pro.isPro
-              ? '家メンテノート Pro（購入済み）'
-              : '家メンテノート Pro（買い切り ${pro.priceLabel}）',
+              ? l10n.proDialogTitleUnlocked()
+              : l10n.proDialogTitleLocked(price),
         ),
-        content: const Column(
+        content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('月額課金なし・一度の購入でずっと使えます。'),
-            SizedBox(height: 12),
-            Text('・バナー広告を永久に非表示'),
-            SizedBox(height: 6),
-            Text('・CSVでバックアップを書き出し'),
-            SizedBox(height: 10),
+            Text(l10n.proDialogNoSub),
+            const SizedBox(height: 12),
+            Text(l10n.proBenefitNoAds),
+            const SizedBox(height: 6),
+            Text(l10n.proBenefitCsv),
+            const SizedBox(height: 10),
             Text(
-              '※すべての記録・型番メモ・写真保存・カレンダー・維持費グラフ・CSV復元は無料のまま使えます。',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              l10n.proFreeNote,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('閉じる'),
+            child: Text(l10n.close),
           ),
           if (!pro.isPro)
             FilledButton(
@@ -314,7 +378,7 @@ class SettingsScreen extends StatelessWidget {
                 pro.buyPro();
               },
               style: FilledButton.styleFrom(minimumSize: const Size(120, 40)),
-              child: Text('${pro.priceLabel}で購入'),
+              child: Text(l10n.proBuyCta(price)),
             ),
         ],
       ),
@@ -326,6 +390,7 @@ class SettingsScreen extends StatelessWidget {
     required String title,
     required String body,
   }) {
+    final l10n = AppL10n.of(context);
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -337,7 +402,7 @@ class SettingsScreen extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('閉じる'),
+            child: Text(l10n.close),
           ),
         ],
       ),
@@ -346,10 +411,12 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
     final store = context.watch<MaintenanceStore>();
     final pro = context.watch<ProController>();
     final settings = store.settings;
     final photoStats = store.photoStats;
+    final price = pro.priceLabelFor(isEnglish: l10n.isEn);
 
     return Scaffold(
       body: SafeArea(
@@ -358,9 +425,9 @@ class SettingsScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
           children: [
             // Header
-            const Text(
-              '設定',
-              style: TextStyle(
+            Text(
+              l10n.settingsTitle,
+              style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
@@ -368,9 +435,9 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 2),
-            const Text(
-              'アプリの設定・データ管理',
-              style: TextStyle(
+            Text(
+              l10n.settingsSubtitle,
+              style: const TextStyle(
                 fontSize: 12.5,
                 color: AppColors.textSecondary,
               ),
@@ -396,10 +463,10 @@ class SettingsScreen extends StatelessWidget {
                         color: AppColors.primary,
                       ),
                       const SizedBox(width: 6),
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          '家メンテノート Pro',
-                          style: TextStyle(
+                          l10n.proTitle,
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: AppColors.textPrimary,
@@ -417,7 +484,9 @@ class SettingsScreen extends StatelessWidget {
                           border: Border.all(color: AppColors.primaryBorder),
                         ),
                         child: Text(
-                          pro.isPro ? '購入済み' : '買い切り ${pro.priceLabel}',
+                          pro.isPro
+                              ? l10n.proUnlockedBadge
+                              : l10n.proOneTimeBadge(price),
                           style: const TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
@@ -429,17 +498,17 @@ class SettingsScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'バナー広告を非表示・CSVバックアップに対応',
-                    style: TextStyle(
+                  Text(
+                    l10n.proCardSubtitle,
+                    style: const TextStyle(
                       fontSize: 13,
                       color: AppColors.textSecondary,
                     ),
                   ),
-                  if (pro.statusMessage != null) ...[
+                  if (pro.statusCode != null) ...[
                     const SizedBox(height: 6),
                     Text(
-                      pro.statusMessage!,
+                      l10n.proStatusMessage(pro.statusCode!),
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -452,8 +521,10 @@ class SettingsScreen extends StatelessWidget {
                     onPressed: pro.isBusy ? null : () => _showProDialog(context),
                     child: Text(
                       pro.isPro
-                          ? 'Pro特典を確認する'
-                          : (pro.isBusy ? '処理中...' : 'Proプランを見る'),
+                          ? l10n.proViewBenefitsCta
+                          : (pro.isBusy
+                              ? l10n.processingLabel
+                              : l10n.proUpgradeCta),
                     ),
                   ),
                   if (!pro.isPro) ...[
@@ -462,9 +533,9 @@ class SettingsScreen extends StatelessWidget {
                       child: TextButton(
                         onPressed:
                             pro.isBusy ? null : () => pro.restorePurchases(),
-                        child: const Text(
-                          '購入履歴を復元',
-                          style: TextStyle(
+                        child: Text(
+                          l10n.restorePurchases,
+                          style: const TextStyle(
                             fontSize: 12.5,
                             color: AppColors.textSecondary,
                           ),
@@ -478,14 +549,14 @@ class SettingsScreen extends StatelessWidget {
             const SizedBox(height: 22),
 
             // Group 1: Reminder Notifications
-            const _SectionLabel('リマインド通知'),
+            _SectionLabel(l10n.sectionReminders),
             Card(
               child: Column(
                 children: [
                   SwitchListTile(
-                    title: const Text(
-                      'メンテ予定の通知',
-                      style: TextStyle(
+                    title: Text(
+                      l10n.reminderToggleTitle,
+                      style: const TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w500,
                       ),
@@ -503,21 +574,21 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   const Divider(),
                   _ValueChevronTile(
-                    title: '通知する時間',
+                    title: l10n.reminderHourTitle,
                     value: '${settings.reminderHour}:00',
                     onTap: () => _pickReminderHour(context),
                   ),
                   const Divider(),
                   _ValueChevronTile(
-                    title: '事前リマインド',
-                    value: settings.preReminderLabel,
+                    title: l10n.preReminderTitle,
+                    value: l10n.preReminderLabel(settings.preReminderDays),
                     onTap: () => _pickPreReminderDays(context),
                   ),
                   const Divider(),
                   SwitchListTile(
-                    title: const Text(
-                      '期限超過の再通知',
-                      style: TextStyle(
+                    title: Text(
+                      l10n.overdueReminderTitle,
+                      style: const TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w500,
                       ),
@@ -534,25 +605,33 @@ class SettingsScreen extends StatelessWidget {
             const SizedBox(height: 22),
 
             // Group 2: Display & Customize
-            const _SectionLabel('表示・カスタマイズ'),
+            _SectionLabel(l10n.sectionDisplay),
             Card(
               child: Column(
                 children: [
                   _ValueChevronTile(
-                    title: '部屋・カテゴリの編集',
-                    value: '${settings.rooms.length}カテゴリ',
+                    title: l10n.languageTitle,
+                    value: l10n.languageValueLabel(settings.language),
+                    onTap: () => _pickLanguage(context),
+                  ),
+                  const Divider(),
+                  _ValueChevronTile(
+                    title: l10n.editRoomsTitle,
+                    value: l10n.roomsCountValue(settings.rooms.length),
                     onTap: () => _openRoomsEditor(context),
                   ),
+                  if (l10n.isJa) ...[
+                    const Divider(),
+                    _ValueChevronTile(
+                      title: l10n.ecPreferenceTitle,
+                      value: l10n.ecPreferenceLabel(settings.preferredEc),
+                      onTap: () => _pickEcPreference(context),
+                    ),
+                  ],
                   const Divider(),
                   _ValueChevronTile(
-                    title: '消耗品の検索先（EC）',
-                    value: settings.preferredEc.label,
-                    onTap: () => _pickEcPreference(context),
-                  ),
-                  const Divider(),
-                  _ValueChevronTile(
-                    title: 'カレンダーの週の始まり',
-                    value: settings.weekStartSunday ? '日曜日' : '月曜日',
+                    title: l10n.weekStartTitle,
+                    value: settings.weekStartSunday ? l10n.sunday : l10n.monday,
                     onTap: () => _pickWeekStart(context),
                   ),
                 ],
@@ -561,7 +640,7 @@ class SettingsScreen extends StatelessWidget {
             const SizedBox(height: 22),
 
             // Group 3: Local Data & CSV Backup
-            const _SectionLabel('データ管理・バックアップ'),
+            _SectionLabel(l10n.sectionData),
             Card(
               child: Column(
                 children: [
@@ -585,10 +664,10 @@ class SettingsScreen extends StatelessWidget {
                             children: [
                               Row(
                                 children: [
-                                  const Expanded(
+                                  Expanded(
                                     child: Text(
-                                      '端末内ローカル保存',
-                                      style: TextStyle(
+                                      l10n.localStorageTitle,
+                                      style: const TextStyle(
                                         fontSize: 14.5,
                                         fontWeight: FontWeight.w700,
                                         color: AppColors.textPrimary,
@@ -604,9 +683,9 @@ class SettingsScreen extends StatelessWidget {
                                       color: AppColors.primarySoft,
                                       borderRadius: BorderRadius.circular(999),
                                     ),
-                                    child: const Text(
-                                      'オフライン完結',
-                                      style: TextStyle(
+                                    child: Text(
+                                      l10n.offlineBadge,
+                                      style: const TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w700,
                                         color: AppColors.primary,
@@ -617,7 +696,11 @@ class SettingsScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                'サーバー送信なし\nアイテム ${store.items.length}件・保証書写真 ${photoStats.count}枚（${photoStats.formattedSize}）',
+                                l10n.localStorageSummary(
+                                  store.items.length,
+                                  photoStats.count,
+                                  photoStats.formattedSize,
+                                ),
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: AppColors.textSecondary,
@@ -633,9 +716,9 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   const Divider(),
                   ListTile(
-                    title: const Text(
-                      'CSVでバックアップを書き出す',
-                      style: TextStyle(
+                    title: Text(
+                      l10n.exportCsvTitle,
+                      style: const TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w500,
                       ),
@@ -673,9 +756,9 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   const Divider(),
                   ListTile(
-                    title: const Text(
-                      'CSVからデータを復元する',
-                      style: TextStyle(
+                    title: Text(
+                      l10n.importCsvTitle,
+                      style: const TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w500,
                       ),
@@ -692,14 +775,14 @@ class SettingsScreen extends StatelessWidget {
             const SizedBox(height: 22),
 
             // Group 4: About This App
-            const _SectionLabel('このアプリについて'),
+            _SectionLabel(l10n.sectionAbout),
             Card(
               child: Column(
                 children: [
                   ListTile(
-                    title: const Text(
-                      '定番プリセットからまとめて追加',
-                      style: TextStyle(
+                    title: Text(
+                      l10n.addPresetsSettingTitle,
+                      style: const TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w500,
                       ),
@@ -712,9 +795,9 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   const Divider(),
                   ListTile(
-                    title: const Text(
-                      'プライバシーポリシー',
-                      style: TextStyle(
+                    title: Text(
+                      l10n.privacyPolicyTitle,
+                      style: const TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w500,
                       ),
@@ -725,16 +808,15 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     onTap: () => _showInfoDialog(
                       context,
-                      title: 'プライバシーポリシー',
-                      body:
-                          '家メンテノートは完全ローカル保存アプリです。登録したメンテ項目・型番メモ・保証書写真・維持費記録はすべてお使いの端末内にのみ保存され、開発者サーバーへ送信されることはありません。\n\n無料版では控えめなバナー広告配信のため Google AdMob を利用する場合があります。',
+                      title: l10n.privacyPolicyTitle,
+                      body: l10n.privacyPolicyBody,
                     ),
                   ),
                   const Divider(),
                   ListTile(
-                    title: const Text(
-                      'ご意見・不具合報告',
-                      style: TextStyle(
+                    title: Text(
+                      l10n.feedbackTitle,
+                      style: const TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w500,
                       ),
@@ -745,21 +827,20 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     onTap: () => _showInfoDialog(
                       context,
-                      title: 'ご意見・不具合報告',
-                      body:
-                          'ご要望や不具合は App Store のレビューまたはサポート窓口からお寄せください。日々の暮らしに寄り添う改善を続けていきます。',
+                      title: l10n.feedbackTitle,
+                      body: l10n.feedbackBody,
                     ),
                   ),
                   const Divider(),
-                  const ListTile(
+                  ListTile(
                     title: Text(
-                      'バージョン',
-                      style: TextStyle(
+                      l10n.versionTitle,
+                      style: const TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    trailing: Text(
+                    trailing: const Text(
                       appVersionLabel,
                       style: TextStyle(
                         fontSize: 13.5,
@@ -868,6 +949,7 @@ class _RoomsEditorSheetState extends State<_RoomsEditorSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
     final store = context.watch<MaintenanceStore>();
     final rooms = store.settings.rooms;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
@@ -896,10 +978,10 @@ class _RoomsEditorSheetState extends State<_RoomsEditorSheet> {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      '部屋・カテゴリの編集',
-                      style: TextStyle(
+                      l10n.editRoomsTitle,
+                      style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
                       ),
@@ -917,8 +999,8 @@ class _RoomsEditorSheetState extends State<_RoomsEditorSheet> {
                   Expanded(
                     child: TextField(
                       controller: _addController,
-                      decoration: const InputDecoration(
-                        hintText: '新しい部屋・カテゴリを追加（例: 玄関）',
+                      decoration: InputDecoration(
+                        hintText: l10n.addRoomHint,
                       ),
                     ),
                   ),
@@ -928,7 +1010,7 @@ class _RoomsEditorSheetState extends State<_RoomsEditorSheet> {
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(72, 48),
                     ),
-                    child: const Text('追加'),
+                    child: Text(l10n.add),
                   ),
                 ],
               ),
@@ -942,10 +1024,10 @@ class _RoomsEditorSheetState extends State<_RoomsEditorSheet> {
                     itemBuilder: (context, index) {
                       final r = rooms[index];
                       return ListTile(
-                        title: Text(r.name),
+                        title: Text(l10n.roomName(r)),
                         trailing: rooms.length > 1
                             ? IconButton(
-                                tooltip: '削除',
+                                tooltip: l10n.delete,
                                 onPressed: () => store.deleteRoom(r.id),
                                 icon: const Icon(
                                   Icons.delete_outline_rounded,

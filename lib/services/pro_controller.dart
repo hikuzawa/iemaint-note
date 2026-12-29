@@ -4,7 +4,22 @@ import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Non-consumable one-time Pro upgrade (¥480):
+enum ProStatusCode {
+  verifyFailed,
+  storeUnavailable,
+  productNotFound,
+  purchaseStartFailed,
+  restoreUnavailable,
+  restored,
+  noPurchaseFound,
+  restoreFailed,
+  restoredThanks,
+  purchasedThanks,
+  purchaseError,
+  purchaseCanceled,
+}
+
+/// Non-consumable one-time Pro upgrade (¥600 / $3.99 fallback; dynamic StoreKit price):
 /// 1. Permanently hides banner ads
 /// 2. Unlocks CSV backup export
 ///
@@ -15,7 +30,9 @@ class ProController extends ChangeNotifier {
       : _enableStoreListener = enableStoreListener;
 
   static const String productId = 'com.hikuzawa.iemaintnote.pro';
-  static const String fallbackPriceLabel = '¥480';
+  static const String fallbackPriceLabelJa = '¥600';
+  static const String fallbackPriceLabelEn = '\$3.99';
+  static const String fallbackPriceLabel = fallbackPriceLabelJa;
   static const String _prefKeyPro = 'iemaint_note_pro_unlocked';
 
   final bool _enableStoreListener;
@@ -25,13 +42,17 @@ class ProController extends ChangeNotifier {
   bool _isBusy = false;
   bool _storeAvailable = false;
   ProductDetails? _productDetails;
-  String? _statusMessage;
+  ProStatusCode? _statusCode;
 
   bool get isPro => _isPro;
   bool get isBusy => _isBusy;
   bool get storeAvailable => _storeAvailable;
-  String get priceLabel => _productDetails?.price ?? fallbackPriceLabel;
-  String? get statusMessage => _statusMessage;
+  String get priceLabel => _productDetails?.price ?? fallbackPriceLabelJa;
+  ProStatusCode? get statusCode => _statusCode;
+
+  String priceLabelFor({required bool isEnglish}) =>
+      _productDetails?.price ??
+      (isEnglish ? fallbackPriceLabelEn : fallbackPriceLabelJa);
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
@@ -50,7 +71,7 @@ class ProController extends ChangeNotifier {
         _handlePurchases,
         onError: (Object error) {
           _isBusy = false;
-          _statusMessage = '購入状態の確認に失敗しました。時間をおいて再度お試しください。';
+          _statusCode = ProStatusCode.verifyFailed;
           notifyListeners();
         },
       );
@@ -68,12 +89,12 @@ class ProController extends ChangeNotifier {
   Future<void> buyPro() async {
     if (_isPro || _isBusy) return;
     if (!_enableStoreListener || kIsWeb) {
-      _statusMessage = 'ストアに接続できませんでした。実機またはTestFlightでお試しください。';
+      _statusCode = ProStatusCode.storeUnavailable;
       notifyListeners();
       return;
     }
     _isBusy = true;
-    _statusMessage = null;
+    _statusCode = null;
     notifyListeners();
     try {
       final iap = InAppPurchase.instance;
@@ -86,7 +107,7 @@ class ProController extends ChangeNotifier {
       final product = _productDetails;
       if (product == null) {
         _isBusy = false;
-        _statusMessage = 'App Store から商品情報を取得できませんでした。通信状況をご確認ください。';
+        _statusCode = ProStatusCode.productNotFound;
         notifyListeners();
         return;
       }
@@ -94,7 +115,7 @@ class ProController extends ChangeNotifier {
       await iap.buyNonConsumable(purchaseParam: param);
     } catch (_) {
       _isBusy = false;
-      _statusMessage = '購入手続きを開始できませんでした。再度お試しください。';
+      _statusCode = ProStatusCode.purchaseStartFailed;
       notifyListeners();
     }
   }
@@ -102,27 +123,27 @@ class ProController extends ChangeNotifier {
   Future<void> restorePurchases() async {
     if (_isBusy) return;
     if (!_enableStoreListener || kIsWeb) {
-      _statusMessage = '購入履歴の復元は App Store 接続環境で利用できます。';
+      _statusCode = ProStatusCode.restoreUnavailable;
       notifyListeners();
       return;
     }
     _isBusy = true;
-    _statusMessage = null;
+    _statusCode = null;
     notifyListeners();
     try {
       await InAppPurchase.instance.restorePurchases();
       Future<void>.delayed(const Duration(seconds: 3), () {
         if (_isBusy) {
           _isBusy = false;
-          _statusMessage ??= _isPro
-              ? 'Pro版を復元しました。'
-              : '復元対象の購入履歴が見つかりませんでした。';
+          _statusCode ??= _isPro
+              ? ProStatusCode.restored
+              : ProStatusCode.noPurchaseFound;
           notifyListeners();
         }
       });
     } catch (_) {
       _isBusy = false;
-      _statusMessage = '購入の復元に失敗しました。';
+      _statusCode = ProStatusCode.restoreFailed;
       notifyListeners();
     }
   }
@@ -137,15 +158,15 @@ class ProController extends ChangeNotifier {
         case PurchaseStatus.restored:
           await _unlockPro();
           _isBusy = false;
-          _statusMessage = details.status == PurchaseStatus.restored
-              ? 'Pro版を復元しました。ありがとうございます。'
-              : 'Pro版を有効にしました。ありがとうございます。';
+          _statusCode = details.status == PurchaseStatus.restored
+              ? ProStatusCode.restoredThanks
+              : ProStatusCode.purchasedThanks;
         case PurchaseStatus.error:
           _isBusy = false;
-          _statusMessage = '購入処理でエラーが発生しました。再度お試しください。';
+          _statusCode = ProStatusCode.purchaseError;
         case PurchaseStatus.canceled:
           _isBusy = false;
-          _statusMessage = '購入がキャンセルされました。';
+          _statusCode = ProStatusCode.purchaseCanceled;
       }
       if (details.pendingCompletePurchase) {
         await InAppPurchase.instance.completePurchase(details);

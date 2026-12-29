@@ -2,6 +2,18 @@ import 'package:csv/csv.dart';
 
 import '../models/maintenance_item.dart';
 
+enum CsvErrorCode {
+  empty,
+  noRows,
+  unrecognized,
+}
+
+class CsvFormatException extends FormatException {
+  const CsvFormatException(this.code, super.message);
+
+  final CsvErrorCode code;
+}
+
 class CsvBackupData {
   const CsvBackupData({
     required this.items,
@@ -18,8 +30,10 @@ class CsvBackupService {
   CsvBackupService._();
 
   static const String _bom = '\uFEFF';
-  static const String _typeItem = 'アイテム';
-  static const String _typeLog = '履歴';
+  static const String _typeItemJa = 'アイテム';
+  static const String _typeLogJa = '履歴';
+  static const String _typeItemEn = 'Item';
+  static const String _typeLogEn = 'Log';
 
   static const List<String> headers = [
     '種別',
@@ -42,15 +56,39 @@ class CsvBackupService {
     '作成日時',
   ];
 
+  static const List<String> headersEn = [
+    'Type',
+    'ID',
+    'Item ID',
+    'Name',
+    'Room ID',
+    'Cycle Value',
+    'Cycle Unit',
+    'Next Due',
+    'Last Done',
+    'Brand',
+    'Model Number',
+    'Consumable Model',
+    'Search Keyword',
+    'Warranty End',
+    'Cost',
+    'Cost Category',
+    'Notes',
+    'Created At',
+  ];
+
   static String exportCsv({
     required List<MaintenanceItem> items,
     required List<MaintenanceLog> logs,
+    bool isEnglish = false,
   }) {
-    final rows = <List<dynamic>>[headers];
+    final typeItem = isEnglish ? _typeItemEn : _typeItemJa;
+    final typeLog = isEnglish ? _typeLogEn : _typeLogJa;
+    final rows = <List<dynamic>>[isEnglish ? headersEn : headers];
 
     for (final item in items) {
       rows.add([
-        _typeItem,
+        typeItem,
         item.id,
         '',
         item.name,
@@ -73,7 +111,7 @@ class CsvBackupService {
 
     for (final log in logs) {
       rows.add([
-        _typeLog,
+        typeLog,
         log.id,
         log.itemId ?? '',
         log.title,
@@ -99,14 +137,21 @@ class CsvBackupService {
 
   static CsvBackupData parseCsv(String raw) {
     final stripped = raw.startsWith(_bom) ? raw.substring(1) : raw;
-    final normalized = stripped.replaceAll('\r\n', '\n').replaceAll('\r', '\n').trim();
+    final normalized =
+        stripped.replaceAll('\r\n', '\n').replaceAll('\r', '\n').trim();
     if (normalized.isEmpty) {
-      throw const FormatException('CSVファイルが空です。');
+      throw const CsvFormatException(
+        CsvErrorCode.empty,
+        'CSV file is empty.',
+      );
     }
 
     final rows = const CsvToListConverter(eol: '\n').convert(normalized);
     if (rows.length < 2) {
-      throw const FormatException('復元できるデータ行が見つかりませんでした。');
+      throw const CsvFormatException(
+        CsvErrorCode.noRows,
+        'No restorable data rows found.',
+      );
     }
 
     final items = <MaintenanceItem>[];
@@ -119,7 +164,8 @@ class CsvBackupService {
           index < row.length ? row[index].toString().trim() : '';
 
       final type = col(0);
-      if (type == _typeItem) {
+      final typeLower = type.toLowerCase();
+      if (type == _typeItemJa || typeLower == 'item') {
         final name = col(3);
         final nextDue = col(7);
         if (name.isEmpty || nextDue.isEmpty) continue;
@@ -148,7 +194,7 @@ class CsvBackupService {
                 : DateTime.now().toIso8601String(),
           ),
         );
-      } else if (type == _typeLog) {
+      } else if (type == _typeLogJa || typeLower == 'log') {
         final doneDate = col(8);
         final title = col(3);
         if (doneDate.isEmpty || title.isEmpty) continue;
@@ -174,8 +220,9 @@ class CsvBackupService {
     }
 
     if (items.isEmpty && logs.isEmpty) {
-      throw const FormatException(
-        '家メンテノート形式のCSVデータが見つかりませんでした。',
+      throw const CsvFormatException(
+        CsvErrorCode.unrecognized,
+        'No valid HomeCare Note CSV data found.',
       );
     }
 

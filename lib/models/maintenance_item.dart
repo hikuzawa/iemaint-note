@@ -11,8 +11,9 @@ enum CycleUnit {
   final String everyLabel;
 
   static CycleUnit fromId(String raw) {
+    final lower = raw.trim().toLowerCase();
     for (final u in CycleUnit.values) {
-      if (u.id == raw || u.unitLabel == raw) return u;
+      if (u.id == lower || u.unitLabel == raw) return u;
     }
     return CycleUnit.months;
   }
@@ -30,8 +31,9 @@ enum CostCategory {
   final String label;
 
   static CostCategory fromId(String raw) {
+    final lower = raw.trim().toLowerCase();
     for (final c in CostCategory.values) {
-      if (c.id == raw || c.label == raw) return c;
+      if (c.id == lower || c.label == raw) return c;
     }
     return CostCategory.consumable;
   }
@@ -52,6 +54,23 @@ enum EcPreference {
       if (e.id == raw) return e;
     }
     return EcPreference.both;
+  }
+}
+
+enum AppLanguage {
+  system('system'),
+  ja('ja'),
+  en('en');
+
+  const AppLanguage(this.id);
+
+  final String id;
+
+  static AppLanguage fromId(String raw) {
+    for (final lang in AppLanguage.values) {
+      if (lang.id == raw) return lang;
+    }
+    return AppLanguage.system;
   }
 }
 
@@ -380,6 +399,7 @@ class AppSettings {
     this.overdueReminderEnabled = true,
     this.preferredEc = EcPreference.both,
     this.weekStartSunday = true,
+    this.language = AppLanguage.system,
     this.rooms = RoomDefinition.kDefaultRooms,
   });
 
@@ -389,6 +409,7 @@ class AppSettings {
   final bool overdueReminderEnabled;
   final EcPreference preferredEc;
   final bool weekStartSunday;
+  final AppLanguage language;
   final List<RoomDefinition> rooms;
 
   String get preReminderLabel {
@@ -403,6 +424,7 @@ class AppSettings {
     bool? overdueReminderEnabled,
     EcPreference? preferredEc,
     bool? weekStartSunday,
+    AppLanguage? language,
     List<RoomDefinition>? rooms,
   }) {
     return AppSettings(
@@ -413,6 +435,7 @@ class AppSettings {
           overdueReminderEnabled ?? this.overdueReminderEnabled,
       preferredEc: preferredEc ?? this.preferredEc,
       weekStartSunday: weekStartSunday ?? this.weekStartSunday,
+      language: language ?? this.language,
       rooms: rooms ?? this.rooms,
     );
   }
@@ -424,6 +447,7 @@ class AppSettings {
         'overdueReminderEnabled': overdueReminderEnabled,
         'preferredEc': preferredEc.id,
         'weekStartSunday': weekStartSunday,
+        'language': language.id,
         'rooms': rooms.map((r) => r.toJson()).toList(),
       };
 
@@ -449,6 +473,7 @@ class AppSettings {
       preferredEc:
           EcPreference.fromId((json['preferredEc'] ?? 'both').toString()),
       weekStartSunday: json['weekStartSunday'] != false,
+      language: AppLanguage.fromId((json['language'] ?? 'system').toString()),
       rooms: rooms.isNotEmpty ? rooms : RoomDefinition.kDefaultRooms,
     );
   }

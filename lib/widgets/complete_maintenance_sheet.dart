@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/app_l10n.dart';
 import '../models/maintenance_item.dart';
 import '../services/maintenance_store.dart';
 import '../services/schedule_calculator.dart';
@@ -63,8 +64,7 @@ class _CompleteMaintenanceSheetState extends State<CompleteMaintenanceSheet> {
     final existing = widget.existingLog;
     final item = widget.item;
     if (existing != null) {
-      _doneDate =
-          ScheduleCalculator.parseIsoDate(existing.doneDateIso) ??
+      _doneDate = ScheduleCalculator.parseIsoDate(existing.doneDateIso) ??
           DateTime.now();
       _titleController = TextEditingController(text: existing.title);
       _costController = TextEditingController(
@@ -95,7 +95,7 @@ class _CompleteMaintenanceSheetState extends State<CompleteMaintenanceSheet> {
       initialDate: _doneDate,
       firstDate: DateTime(2015),
       lastDate: DateTime(2100),
-      locale: const Locale('ja', 'JP'),
+      locale: Localizations.localeOf(context),
     );
     if (picked != null) {
       setState(() => _doneDate = ScheduleCalculator.dateOnly(picked));
@@ -103,13 +103,14 @@ class _CompleteMaintenanceSheetState extends State<CompleteMaintenanceSheet> {
   }
 
   Future<void> _save() async {
+    final l10n = AppL10n.of(context);
     final store = context.read<MaintenanceStore>();
     final rawCost = _costController.text.replaceAll(',', '').trim();
     final costYen = int.tryParse(rawCost) ?? 0;
     final title = _titleController.text.trim();
     if (title.isEmpty && widget.item == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('内容を入力してください')),
+        SnackBar(content: Text(l10n.enterLogTitleError)),
       );
       return;
     }
@@ -151,6 +152,7 @@ class _CompleteMaintenanceSheetState extends State<CompleteMaintenanceSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
     final item = widget.item;
     final previewNext = item == null
         ? null
@@ -193,8 +195,10 @@ class _CompleteMaintenanceSheetState extends State<CompleteMaintenanceSheet> {
                     Expanded(
                       child: Text(
                         _isEditingLog
-                            ? '履歴を編集'
-                            : (item != null ? 'メンテ完了を記録' : '維持費・履歴を追加'),
+                            ? l10n.editLogTitle
+                            : (item != null
+                                ? l10n.logCompletionTitle
+                                : l10n.addExpenseLogTitle),
                         style: const TextStyle(
                           fontSize: 19,
                           fontWeight: FontWeight.w700,
@@ -231,7 +235,13 @@ class _CompleteMaintenanceSheetState extends State<CompleteMaintenanceSheet> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            '次回予定日を ${ScheduleCalculator.formatSlashDate(previewNext)}（${item.cycleLabel}）に自動設定します',
+                            l10n.nextDuePreviewBanner(
+                              ScheduleCalculator.formatDisplayDate(
+                                previewNext,
+                                isEnglish: l10n.isEn,
+                              ),
+                              l10n.cycleLabel(item.cycleValue, item.cycleUnit),
+                            ),
                             style: const TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
@@ -249,12 +259,16 @@ class _CompleteMaintenanceSheetState extends State<CompleteMaintenanceSheet> {
                   onTap: _pickDate,
                   borderRadius: BorderRadius.circular(12),
                   child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: '実施日',
-                      suffixIcon: Icon(Icons.calendar_today_outlined, size: 18),
+                    decoration: InputDecoration(
+                      labelText: l10n.doneDateLabel,
+                      suffixIcon:
+                          const Icon(Icons.calendar_today_outlined, size: 18),
                     ),
                     child: Text(
-                      ScheduleCalculator.formatSlashDate(_doneDate),
+                      ScheduleCalculator.formatDisplayDate(
+                        _doneDate,
+                        isEnglish: l10n.isEn,
+                      ),
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -266,9 +280,9 @@ class _CompleteMaintenanceSheetState extends State<CompleteMaintenanceSheet> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _titleController,
-                  decoration: const InputDecoration(
-                    labelText: '内容',
-                    hintText: '例: 空気清浄フィルター交換',
+                  decoration: InputDecoration(
+                    labelText: l10n.logTitleLabel,
+                    hintText: l10n.logTitleHint,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -276,16 +290,16 @@ class _CompleteMaintenanceSheetState extends State<CompleteMaintenanceSheet> {
                   controller: _costController,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(
-                    labelText: '費用（円・任意）',
+                  decoration: InputDecoration(
+                    labelText: l10n.costInputLabel,
                     hintText: '0',
-                    prefixText: '¥ ',
+                    prefixText: l10n.currencyPrefix,
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  '費用カテゴリ',
-                  style: TextStyle(
+                Text(
+                  l10n.costCategoryTitle,
+                  style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textSecondary,
@@ -298,7 +312,7 @@ class _CompleteMaintenanceSheetState extends State<CompleteMaintenanceSheet> {
                   children: [
                     for (final c in CostCategory.values)
                       ChoiceChip(
-                        label: Text(c.label),
+                        label: Text(l10n.costCategoryLabel(c)),
                         selected: _category == c,
                         selectedColor: AppColors.primarySoft,
                         backgroundColor: AppColors.surface,
@@ -323,9 +337,9 @@ class _CompleteMaintenanceSheetState extends State<CompleteMaintenanceSheet> {
                 TextField(
                   controller: _memoController,
                   maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'メモ（任意）',
-                    hintText: '例: ホコリ少なめ、次回はブラシ掃除も',
+                  decoration: InputDecoration(
+                    labelText: l10n.memoOptionalLabel,
+                    hintText: l10n.logMemoHint,
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -333,7 +347,7 @@ class _CompleteMaintenanceSheetState extends State<CompleteMaintenanceSheet> {
                   onPressed: _save,
                   icon: const Icon(Icons.check_rounded, size: 18),
                   label: Text(
-                    _isEditingLog ? '変更を保存' : '記録する',
+                    _isEditingLog ? l10n.saveChanges : l10n.recordButton,
                   ),
                 ),
               ],

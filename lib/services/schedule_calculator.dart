@@ -83,6 +83,47 @@ class ScheduleCalculator {
 
   static const int dueSoonThresholdDays = 7;
 
+  static const List<String> _enMonthsShort = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  static const List<String> _enMonthsFull = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
+  static const List<String> _jaWeekdays = ['月', '火', '水', '木', '金', '土', '日'];
+  static const List<String> _enWeekdaysShort = [
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+    'Sun',
+  ];
+
   static DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
   static DateTime? parseIsoDate(String? raw) {
@@ -116,18 +157,38 @@ class ScheduleCalculator {
     return '$y/$m/$day';
   }
 
-  static String formatShortMonthDay(DateTime d) => '${d.month}/${d.day}';
-
-  static String formatIsoToSlash(String? iso) {
-    final dt = parseIsoDate(iso);
-    if (dt == null) return '-';
-    return formatSlashDate(dt);
+  static String formatDisplayDate(DateTime d, {bool isEnglish = false}) {
+    if (!isEnglish) return formatSlashDate(d);
+    return '${_enMonthsShort[d.month - 1]} ${d.day}, ${d.year}';
   }
 
-  static String formatIsoToShortMonthDay(String? iso) {
+  static String formatShortMonthDay(DateTime d, {bool isEnglish = false}) {
+    if (!isEnglish) return '${d.month}/${d.day}';
+    return '${_enMonthsShort[d.month - 1]} ${d.day}';
+  }
+
+  static String formatMonthYear(DateTime d, {bool isEnglish = false}) {
+    if (!isEnglish) return '${d.year}年${d.month}月';
+    return '${_enMonthsFull[d.month - 1]} ${d.year}';
+  }
+
+  static String formatMonthDayWeekday(DateTime d, {bool isEnglish = false}) {
+    if (!isEnglish) {
+      return '${d.month}/${d.day}（${_jaWeekdays[d.weekday - 1]}）';
+    }
+    return '${_enWeekdaysShort[d.weekday - 1]}, ${_enMonthsShort[d.month - 1]} ${d.day}';
+  }
+
+  static String formatIsoToSlash(String? iso, {bool isEnglish = false}) {
     final dt = parseIsoDate(iso);
     if (dt == null) return '-';
-    return formatShortMonthDay(dt);
+    return formatDisplayDate(dt, isEnglish: isEnglish);
+  }
+
+  static String formatIsoToShortMonthDay(String? iso, {bool isEnglish = false}) {
+    final dt = parseIsoDate(iso);
+    if (dt == null) return '-';
+    return formatShortMonthDay(dt, isEnglish: isEnglish);
   }
 
   static int daysInMonth(int year, int month) =>
@@ -174,6 +235,7 @@ class ScheduleCalculator {
   static ItemScheduleStatus evaluateItem(
     MaintenanceItem item, {
     DateTime? now,
+    bool isEnglish = false,
   }) {
     final today = dateOnly(now ?? DateTime.now());
     final due = parseIsoDate(item.nextDueIso) ?? today;
@@ -200,8 +262,10 @@ class ScheduleCalculator {
         urgency: MaintenanceUrgency.overdue,
         remainingDays: remaining,
         progress: 1.0,
-        statusLabel: '期限超過（$late日遅れ）',
-        shortStatusLabel: '期限超過',
+        statusLabel: isEnglish
+            ? (late == 1 ? 'Overdue (1 day late)' : 'Overdue ($late days late)')
+            : '期限超過（$late日遅れ）',
+        shortStatusLabel: isEnglish ? 'Overdue' : '期限超過',
       );
     }
     if (remaining == 0) {
@@ -209,8 +273,8 @@ class ScheduleCalculator {
         urgency: MaintenanceUrgency.dueSoon,
         remainingDays: 0,
         progress: progress < 0.95 ? 0.95 : progress,
-        statusLabel: '本日が予定日・もうすぐ',
-        shortStatusLabel: '本日予定',
+        statusLabel: isEnglish ? 'Due today' : '本日が予定日・もうすぐ',
+        shortStatusLabel: isEnglish ? 'Due today' : '本日予定',
       );
     }
     if (remaining <= dueSoonThresholdDays) {
@@ -218,16 +282,26 @@ class ScheduleCalculator {
         urgency: MaintenanceUrgency.dueSoon,
         remainingDays: remaining,
         progress: progress,
-        statusLabel: 'あと$remaining日・もうすぐ',
-        shortStatusLabel: 'もうすぐ（あと$remaining日）',
+        statusLabel: isEnglish
+            ? (remaining == 1
+                ? 'In 1 day · Due soon'
+                : 'In $remaining days · Due soon')
+            : 'あと$remaining日・もうすぐ',
+        shortStatusLabel: isEnglish
+            ? (remaining == 1 ? 'Soon (1d left)' : 'Soon (${remaining}d left)')
+            : 'もうすぐ（あと$remaining日）',
       );
     }
     return ItemScheduleStatus(
       urgency: MaintenanceUrgency.healthy,
       remainingDays: remaining,
       progress: progress,
-      statusLabel: 'あと$remaining日・余裕あり',
-      shortStatusLabel: '余裕あり（あと$remaining日）',
+      statusLabel: isEnglish
+          ? 'In $remaining days · On track'
+          : 'あと$remaining日・余裕あり',
+      shortStatusLabel: isEnglish
+          ? 'On track (${remaining}d)'
+          : '余裕あり（あと$remaining日）',
     );
   }
 
@@ -248,36 +322,50 @@ class ScheduleCalculator {
   static String? warrantyRemainingLabel(
     String? warrantyEndIso, {
     DateTime? now,
+    bool isEnglish = false,
   }) {
     final end = parseIsoDate(warrantyEndIso);
     if (end == null) return null;
     final today = dateOnly(now ?? DateTime.now());
     final days = daysBetween(today, end);
-    final dateStr = formatSlashDate(end);
+    final dateStr = formatDisplayDate(end, isEnglish: isEnglish);
     if (days < 0) {
-      return '保証終了済: $dateStr';
+      return isEnglish ? 'Warranty expired: $dateStr' : '保証終了済: $dateStr';
     }
     if (days == 0) {
-      return '保証終了: 本日（$dateStr）';
+      return isEnglish
+          ? 'Warranty ends today ($dateStr)'
+          : '保証終了: 本日（$dateStr）';
     }
     if (days < 60) {
-      return '保証終了: $dateStr（あと$days日）';
+      return isEnglish
+          ? (days == 1
+              ? 'Warranty ends: $dateStr (1 day left)'
+              : 'Warranty ends: $dateStr ($days days left)')
+          : '保証終了: $dateStr（あと$days日）';
     }
     final years = days ~/ 365;
     final months = (days % 365) ~/ 30;
     if (years > 0 && months > 0) {
-      return '保証終了: $dateStr（あと$years年$monthsか月）';
+      return isEnglish
+          ? 'Warranty ends: $dateStr (${years}y ${months}m left)'
+          : '保証終了: $dateStr（あと$years年$monthsか月）';
     }
     if (years > 0) {
-      return '保証終了: $dateStr（あと$years年）';
+      return isEnglish
+          ? 'Warranty ends: $dateStr (${years}y left)'
+          : '保証終了: $dateStr（あと$years年）';
     }
-    return '保証終了: $dateStr（あと$monthsか月）';
+    return isEnglish
+        ? 'Warranty ends: $dateStr (${months}m left)'
+        : '保証終了: $dateStr（あと$monthsか月）';
   }
 
   static HomeConditionSummary computeHomeSummary({
     required List<MaintenanceItem> items,
     required List<MaintenanceLog> logs,
     DateTime? now,
+    bool isEnglish = false,
   }) {
     final today = dateOnly(now ?? DateTime.now());
     var overdueCount = 0;
@@ -285,7 +373,7 @@ class ScheduleCalculator {
     var thisMonthCount = 0;
 
     for (final item in items) {
-      final st = evaluateItem(item, now: today);
+      final st = evaluateItem(item, now: today, isEnglish: isEnglish);
       if (st.urgency == MaintenanceUrgency.overdue) {
         overdueCount++;
         thisWeekCount++;
@@ -301,17 +389,27 @@ class ScheduleCalculator {
     final String badge;
     final String message;
     if (items.isEmpty) {
-      badge = '準備中';
-      message = 'まずは定番プリセットから家メンテを登録しましょう';
+      badge = isEnglish ? 'Ready' : '準備中';
+      message = isEnglish
+          ? 'Start by adding common home care presets'
+          : 'まずは定番プリセットから家メンテを登録しましょう';
     } else if (overdueCount >= 3) {
-      badge = '要確認';
-      message = '期限を過ぎたお手入れが$overdueCount件あります';
+      badge = isEnglish ? 'Needs Care' : '要確認';
+      message = isEnglish
+          ? '$overdueCount overdue tasks need attention'
+          : '期限を過ぎたお手入れが$overdueCount件あります';
     } else if (overdueCount > 0) {
-      badge = '良好';
-      message = '期限超過$overdueCount件を済ませるとスッキリ整います';
+      badge = isEnglish ? 'Good' : '良好';
+      message = isEnglish
+          ? (overdueCount == 1
+              ? 'Complete 1 overdue task to stay right on track'
+              : 'Complete $overdueCount overdue tasks to stay right on track')
+          : '期限超過$overdueCount件を済ませるとスッキリ整います';
     } else {
-      badge = '良好';
-      message = '予定どおり手入れできています';
+      badge = isEnglish ? 'Good' : '良好';
+      message = isEnglish
+          ? 'Everything is right on schedule'
+          : '予定どおり手入れできています';
     }
 
     final prevMonthDate = DateTime(today.year, today.month - 1, 1);
@@ -384,7 +482,9 @@ class ScheduleCalculator {
     );
   }
 
-  static String formatYen(int amount) {
+  static String formatYen(int amount) => formatCurrency(amount, isEnglish: false);
+
+  static String formatCurrency(int amount, {bool isEnglish = false}) {
     final abs = amount.abs().toString();
     final buf = StringBuffer();
     for (var i = 0; i < abs.length; i++) {
@@ -393,7 +493,8 @@ class ScheduleCalculator {
       }
       buf.write(abs[i]);
     }
-    final prefix = amount < 0 ? '-¥' : '¥';
+    final symbol = isEnglish ? '\$' : '¥';
+    final prefix = amount < 0 ? '-$symbol' : symbol;
     return '$prefix$buf';
   }
 }

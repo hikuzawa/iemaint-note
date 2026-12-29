@@ -19,7 +19,11 @@ void main() {
       );
       expect(
         ScheduleCalculator.formatIsoDate(
-          ScheduleCalculator.addCycle(DateTime(2026, 12, 20), 2, CycleUnit.weeks),
+          ScheduleCalculator.addCycle(
+            DateTime(2026, 12, 20),
+            2,
+            CycleUnit.weeks,
+          ),
         ),
         '2027-01-03',
       );
@@ -35,38 +39,39 @@ void main() {
     });
   });
 
-  group('ScheduleCalculator status & summaries', () {
+  group('ScheduleCalculator status & summaries (ja & en)', () {
     final today = DateTime(2026, 12, 28);
 
-    test('classifies overdue, due soon, and healthy items properly', () {
-      const overdue = MaintenanceItem(
-        id: 'a',
-        name: 'エアコンフィルター',
-        roomId: 'hvac',
-        cycleValue: 2,
-        cycleUnit: CycleUnit.weeks,
-        nextDueIso: '2026-12-26',
-        createdAtIso: '2026-12-01T00:00:00Z',
-      );
-      const dueSoon = MaintenanceItem(
-        id: 'b',
-        name: '浄水カートリッジ',
-        roomId: 'kitchen',
-        cycleValue: 4,
-        cycleUnit: CycleUnit.months,
-        nextDueIso: '2026-12-31',
-        createdAtIso: '2026-08-31T00:00:00Z',
-      );
-      const healthy = MaintenanceItem(
-        id: 'c',
-        name: '非常水チェック',
-        roomId: 'disaster',
-        cycleValue: 1,
-        cycleUnit: CycleUnit.years,
-        nextDueIso: '2027-01-15',
-        createdAtIso: '2026-01-15T00:00:00Z',
-      );
+    const overdue = MaintenanceItem(
+      id: 'a',
+      name: 'エアコンフィルター',
+      roomId: 'hvac',
+      cycleValue: 2,
+      cycleUnit: CycleUnit.weeks,
+      nextDueIso: '2026-12-26',
+      createdAtIso: '2026-12-01T00:00:00Z',
+    );
+    const dueSoon = MaintenanceItem(
+      id: 'b',
+      name: '浄水カートリッジ',
+      roomId: 'kitchen',
+      cycleValue: 4,
+      cycleUnit: CycleUnit.months,
+      nextDueIso: '2026-12-31',
+      createdAtIso: '2026-08-31T00:00:00Z',
+    );
+    const healthy = MaintenanceItem(
+      id: 'c',
+      name: '非常水チェック',
+      roomId: 'disaster',
+      cycleValue: 1,
+      cycleUnit: CycleUnit.years,
+      nextDueIso: '2027-01-15',
+      createdAtIso: '2026-01-15T00:00:00Z',
+    );
 
+    test('classifies overdue, due soon, and healthy items properly in Japanese',
+        () {
       final stOver = ScheduleCalculator.evaluateItem(overdue, now: today);
       expect(stOver.urgency, MaintenanceUrgency.overdue);
       expect(stOver.remainingDays, -2);
@@ -111,6 +116,71 @@ void main() {
       expect(summary.thisMonthCostYen, 2480);
       expect(summary.thisMonthCostCount, 1);
       expect(summary.lastMonthCostDiffYen, 1480);
+    });
+
+    test('formats statuses, dates, warranty, and currency cleanly in English',
+        () {
+      final stOver = ScheduleCalculator.evaluateItem(
+        overdue,
+        now: today,
+        isEnglish: true,
+      );
+      expect(stOver.statusLabel, 'Overdue (2 days late)');
+      expect(stOver.shortStatusLabel, 'Overdue');
+
+      final stSoon = ScheduleCalculator.evaluateItem(
+        dueSoon,
+        now: today,
+        isEnglish: true,
+      );
+      expect(stSoon.statusLabel, 'In 3 days · Due soon');
+      expect(stSoon.shortStatusLabel, 'Soon (3d left)');
+
+      final stHealthy = ScheduleCalculator.evaluateItem(
+        healthy,
+        now: today,
+        isEnglish: true,
+      );
+      expect(stHealthy.statusLabel, 'In 18 days · On track');
+      expect(stHealthy.shortStatusLabel, 'On track (18d)');
+
+      final summary = ScheduleCalculator.computeHomeSummary(
+        items: [overdue, dueSoon, healthy],
+        logs: const [],
+        now: today,
+        isEnglish: true,
+      );
+      expect(summary.conditionBadge, 'Good');
+      expect(summary.conditionMessage, contains('1 overdue task'));
+
+      expect(
+        ScheduleCalculator.warrantyRemainingLabel(
+          '2027-01-10',
+          now: today,
+          isEnglish: true,
+        ),
+        'Warranty ends: Jan 10, 2027 (13 days left)',
+      );
+      expect(
+        ScheduleCalculator.formatCurrency(1250, isEnglish: true),
+        '\$1,250',
+      );
+      expect(
+        ScheduleCalculator.formatCurrency(-45, isEnglish: true),
+        '-\$45',
+      );
+      expect(
+        ScheduleCalculator.formatDisplayDate(today, isEnglish: true),
+        'Dec 28, 2026',
+      );
+      expect(
+        ScheduleCalculator.formatMonthYear(today, isEnglish: true),
+        'December 2026',
+      );
+      expect(
+        ScheduleCalculator.formatMonthDayWeekday(today, isEnglish: true),
+        'Mon, Dec 28',
+      );
     });
 
     test('computes annual cost breakdown accurately', () {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_l10n.dart';
 import '../services/ad_service.dart';
 import '../theme/app_theme.dart';
 import 'add_item_sheet.dart';
@@ -9,7 +10,7 @@ import 'rooms_screen.dart';
 import 'settings_screen.dart';
 
 /// Root 4-tab shell matching approved Nordic Home Care Stitch screens:
-/// ホーム / 場所別 / コスト / 設定 + calm pill FAB (`＋ 追加`) on tabs 0 & 1.
+/// Home / Rooms / Costs / Settings + calm pill FAB on tabs 0 & 1.
 class MainShell extends StatefulWidget {
   const MainShell({super.key, this.enableAds = true});
 
@@ -28,6 +29,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
     final pages = [
       HomeScreen(
         onOpenRoomsTab: () => setState(() => _index = 1),
@@ -57,9 +59,12 @@ class _MainShellState extends State<MainShell> {
               shape: const StadiumBorder(),
               onPressed: () => _openAddSheet(),
               icon: const Icon(Icons.add_rounded, size: 22),
-              label: const Text(
-                '追加',
-                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+              label: Text(
+                l10n.fabAdd,
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             )
           : null,
@@ -83,28 +88,28 @@ class _MainShellState extends State<MainShell> {
                     _NavTabItem(
                       icon: Icons.home_outlined,
                       activeIcon: Icons.home_rounded,
-                      label: 'ホーム',
+                      label: l10n.navHome,
                       active: _index == 0,
                       onTap: () => setState(() => _index = 0),
                     ),
                     _NavTabItem(
                       icon: Icons.place_outlined,
                       activeIcon: Icons.place_rounded,
-                      label: '場所別',
+                      label: l10n.navRooms,
                       active: _index == 1,
                       onTap: () => setState(() => _index = 1),
                     ),
                     _NavTabItem(
                       icon: Icons.payments_outlined,
                       activeIcon: Icons.payments_rounded,
-                      label: 'コスト',
+                      label: l10n.navCosts,
                       active: _index == 2,
                       onTap: () => setState(() => _index = 2),
                     ),
                     _NavTabItem(
                       icon: Icons.settings_outlined,
                       activeIcon: Icons.settings_rounded,
-                      label: '設定',
+                      label: l10n.navSettings,
                       active: _index == 3,
                       onTap: () => setState(() => _index = 3),
                     ),

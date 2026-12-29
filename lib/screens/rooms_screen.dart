@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/app_l10n.dart';
 import '../models/maintenance_item.dart';
 import '../services/maintenance_store.dart';
 import '../services/schedule_calculator.dart';
@@ -9,7 +10,7 @@ import '../widgets/room_icon.dart';
 import '../widgets/status_badge.dart';
 import 'item_detail_screen.dart';
 
-/// Screen 2 — 場所・カテゴリ別一覧画面
+/// Screen 2 — Rooms & Areas List Screen
 /// Horizontal room filter chips + item cards with next due date, progress bar,
 /// and icon+text status badge.
 class RoomsScreen extends StatefulWidget {
@@ -34,6 +35,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
     final store = context.watch<MaintenanceStore>();
     final rooms = store.settings.rooms;
     final items = store.itemsSortedByUrgency(
@@ -52,9 +54,9 @@ class _RoomsScreenState extends State<RoomsScreen> {
               padding: const EdgeInsets.fromLTRB(20, 14, 16, 10),
               child: Row(
                 children: [
-                  const Text(
-                    '場所・カテゴリ別',
-                    style: TextStyle(
+                  Text(
+                    l10n.roomsTitle,
+                    style: const TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
                       color: AppColors.textPrimary,
@@ -70,7 +72,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      '全${store.items.length}件',
+                      l10n.totalItemsBadge(store.items.length),
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -81,7 +83,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                   ),
                   const Spacer(),
                   IconButton(
-                    tooltip: '検索',
+                    tooltip: l10n.search,
                     onPressed: () {
                       setState(() {
                         _searching = !_searching;
@@ -103,9 +105,9 @@ class _RoomsScreenState extends State<RoomsScreen> {
                   controller: _searchController,
                   autofocus: true,
                   onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    hintText: '項目名・型番・メーカーで検索',
-                    prefixIcon: Icon(Icons.search_rounded, size: 20),
+                  decoration: InputDecoration(
+                    hintText: l10n.searchHint,
+                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
                   ),
                 ),
               ),
@@ -118,14 +120,14 @@ class _RoomsScreenState extends State<RoomsScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 children: [
                   _RoomFilterChip(
-                    label: 'すべて',
+                    label: l10n.all,
                     selected: _selectedRoomId.isEmpty,
                     onTap: () => setState(() => _selectedRoomId = ''),
                   ),
                   const SizedBox(width: 8),
                   for (final room in rooms) ...[
                     _RoomFilterChip(
-                      label: room.shortName,
+                      label: l10n.roomShortName(room),
                       selected: _selectedRoomId == room.id,
                       onTap: () => setState(() => _selectedRoomId = room.id),
                     ),
@@ -153,8 +155,8 @@ class _RoomsScreenState extends State<RoomsScreen> {
                             const SizedBox(height: 10),
                             Text(
                               store.items.isEmpty
-                                  ? 'まだ項目が登録されていません'
-                                  : '該当するメンテ項目が見つかりませんでした',
+                                  ? l10n.noItemsYet
+                                  : l10n.noMatchingItems,
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
@@ -166,7 +168,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                               FilledButton.icon(
                                 onPressed: widget.onOpenAddSheet,
                                 icon: const Icon(Icons.add_rounded, size: 18),
-                                label: const Text('定番プリセットから追加'),
+                                label: Text(l10n.addFromPresets),
                               ),
                             ],
                           ],
@@ -246,9 +248,14 @@ class _RoomItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = ScheduleCalculator.evaluateItem(item);
+    final l10n = AppL10n.of(context);
+    final status =
+        ScheduleCalculator.evaluateItem(item, isEnglish: l10n.isEn);
     final barColor = StatusBadge.foregroundFor(status.urgency);
-    final nextDate = ScheduleCalculator.formatIsoToSlash(item.nextDueIso);
+    final nextDate = ScheduleCalculator.formatIsoToSlash(
+      item.nextDueIso,
+      isEnglish: l10n.isEn,
+    );
 
     return Card(
       child: InkWell(
@@ -275,7 +282,7 @@ class _RoomItemCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          room.shortName,
+                          l10n.roomShortName(room),
                           style: const TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
@@ -294,7 +301,7 @@ class _RoomItemCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          item.shortHint,
+                          l10n.itemShortHint(item),
                           style: const TextStyle(
                             fontSize: 12.5,
                             color: AppColors.textSecondary,
@@ -309,7 +316,7 @@ class _RoomItemCard extends StatelessWidget {
               Row(
                 children: [
                   Text(
-                    '次回: $nextDate',
+                    l10n.nextDatePrefix(nextDate),
                     style: const TextStyle(
                       fontSize: 12.5,
                       color: AppColors.textSecondary,

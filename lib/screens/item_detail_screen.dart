@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../l10n/app_l10n.dart';
 import '../models/maintenance_item.dart';
 import '../services/ec_link_service.dart';
 import '../services/maintenance_store.dart';
@@ -18,7 +19,7 @@ import '../widgets/room_icon.dart';
 import '../widgets/status_badge.dart';
 import 'add_item_sheet.dart';
 
-/// Screen 3 — アイテム詳細＆型番メモ画面 (pushed view without bottom tab bar).
+/// Screen 3 — Item Detail & Model Memo Screen (pushed view without bottom tab bar).
 class ItemDetailScreen extends StatelessWidget {
   const ItemDetailScreen({super.key, required this.itemId});
 
@@ -37,20 +38,22 @@ class ItemDetailScreen extends StatelessWidget {
     String label,
     String value,
   ) async {
+    final l10n = AppL10n.of(context);
     await Clipboard.setData(ClipboardData(text: value));
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$label「$value」をコピーしました')),
+        SnackBar(content: Text(l10n.copiedSnackbar(label, value))),
       );
     }
   }
 
   Future<void> _openUrl(BuildContext context, Uri uri) async {
+    final l10n = AppL10n.of(context);
     final launched =
         await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!launched && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('外部ブラウザを開けませんでした')),
+        SnackBar(content: Text(l10n.cannotOpenBrowser)),
       );
     }
   }
@@ -59,20 +62,21 @@ class ItemDetailScreen extends StatelessWidget {
     BuildContext context,
     MaintenanceItem item,
   ) async {
+    final l10n = AppL10n.of(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('項目を削除しますか？'),
-        content: Text('「${item.name}」と添付写真を削除します。過去の履歴・維持費ログは残ります。'),
+        title: Text(l10n.deleteItemDialogTitle),
+        content: Text(l10n.deleteItemDialogBody(item.name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('キャンセル'),
+            child: Text(l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: TextButton.styleFrom(foregroundColor: AppColors.overdue),
-            child: const Text('削除'),
+            child: Text(l10n.delete),
           ),
         ],
       ),
@@ -94,20 +98,24 @@ class ItemDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
     final store = context.watch<MaintenanceStore>();
     final item = store.itemById(itemId);
 
     if (item == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('アイテム詳細')),
-        body: const Center(child: Text('この項目は削除されました')),
+        appBar: AppBar(title: Text(l10n.itemDetailTitle)),
+        body: Center(child: Text(l10n.itemDeletedMessage)),
       );
     }
 
     final room = store.roomById(item.roomId);
-    final status = ScheduleCalculator.evaluateItem(item);
-    final warrantyLabel =
-        ScheduleCalculator.warrantyRemainingLabel(item.warrantyEndIso);
+    final status =
+        ScheduleCalculator.evaluateItem(item, isEnglish: l10n.isEn);
+    final warrantyLabel = ScheduleCalculator.warrantyRemainingLabel(
+      item.warrantyEndIso,
+      isEnglish: l10n.isEn,
+    );
     final logs = store.logsForItem(item.id);
     final nextIfDoneToday = ScheduleCalculator.addCycle(
       ScheduleCalculator.dateOnly(DateTime.now()),
@@ -118,15 +126,15 @@ class ItemDetailScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('アイテム詳細'),
+        title: Text(l10n.itemDetailTitle),
         centerTitle: true,
-        leadingWidth: 92,
+        leadingWidth: 96,
         leading: TextButton.icon(
           onPressed: () => Navigator.of(context).pop(),
           icon: const Icon(Icons.chevron_left_rounded, size: 22),
-          label: const Text(
-            '戻る',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          label: Text(
+            l10n.back,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
           ),
           style: TextButton.styleFrom(
             foregroundColor: AppColors.primary,
@@ -136,9 +144,9 @@ class ItemDetailScreen extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => AddItemSheet.showEdit(context, item),
-            child: const Text(
-              '編集',
-              style: TextStyle(
+            child: Text(
+              l10n.edit,
+              style: const TextStyle(
                 color: AppColors.primary,
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
@@ -150,12 +158,12 @@ class ItemDetailScreen extends StatelessWidget {
             onSelected: (value) {
               if (value == 'delete') _confirmDelete(context, item);
             },
-            itemBuilder: (_) => const [
+            itemBuilder: (_) => [
               PopupMenuItem(
                 value: 'delete',
                 child: Text(
-                  'この項目を削除',
-                  style: TextStyle(color: AppColors.overdue),
+                  l10n.deleteItemMenu,
+                  style: const TextStyle(color: AppColors.overdue),
                 ),
               ),
             ],
@@ -194,7 +202,7 @@ class ItemDetailScreen extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
-                                room.name,
+                                l10n.roomName(room),
                                 style: const TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
@@ -218,7 +226,13 @@ class ItemDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    '次回予定: ${ScheduleCalculator.formatIsoToSlash(item.nextDueIso)}（${item.cycleLabel}）',
+                    l10n.nextScheduleDetail(
+                      ScheduleCalculator.formatIsoToSlash(
+                        item.nextDueIso,
+                        isEnglish: l10n.isEn,
+                      ),
+                      l10n.cycleLabel(item.cycleValue, item.cycleUnit),
+                    ),
                     style: const TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
@@ -294,7 +308,7 @@ class ItemDetailScreen extends StatelessWidget {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              '保証書・領収書写真（${item.photoPaths.length}枚）',
+                              l10n.photosTileTitle(item.photoPaths.length),
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -311,9 +325,9 @@ class ItemDetailScreen extends StatelessWidget {
                               color: AppColors.surfaceSubtle,
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Text(
-                              '端末内保存',
-                              style: TextStyle(
+                            child: Text(
+                              l10n.storedOnDeviceBadge,
+                              style: const TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.textSecondary,
@@ -343,9 +357,9 @@ class ItemDetailScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    '型番・消耗品メモ',
-                    style: TextStyle(
+                  Text(
+                    l10n.modelMemoTitle,
+                    style: const TextStyle(
                       fontSize: 15.5,
                       fontWeight: FontWeight.w700,
                       color: AppColors.textPrimary,
@@ -353,38 +367,41 @@ class ItemDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   _SpecRow(
-                    label: 'メーカー',
+                    label: l10n.fieldManufacturer,
                     value: item.manufacturer.trim().isNotEmpty
                         ? item.manufacturer.trim()
-                        : '未設定',
+                        : l10n.notSet,
+                    isPlaceholder: item.manufacturer.trim().isEmpty,
                   ),
                   const Divider(height: 20),
                   _SpecRow(
-                    label: '本体型番',
+                    label: l10n.fieldModelNumber,
                     value: item.modelNumber.trim().isNotEmpty
                         ? item.modelNumber.trim()
-                        : '未設定',
+                        : l10n.notSet,
+                    isPlaceholder: item.modelNumber.trim().isEmpty,
                     monospace: item.modelNumber.trim().isNotEmpty,
                     onCopy: item.modelNumber.trim().isNotEmpty
                         ? () => _copyText(
                               context,
-                              '本体型番',
+                              l10n.fieldModelNumber,
                               item.modelNumber.trim(),
                             )
                         : null,
                   ),
                   const Divider(height: 20),
                   _SpecRow(
-                    label: '適合消耗品・フィルター型番',
+                    label: l10n.fieldConsumableModel,
                     value: item.consumableModel.trim().isNotEmpty
                         ? item.consumableModel.trim()
-                        : '未設定',
+                        : l10n.notSet,
+                    isPlaceholder: item.consumableModel.trim().isEmpty,
                     monospace: item.consumableModel.trim().isNotEmpty,
                     stacked: true,
                     onCopy: item.consumableModel.trim().isNotEmpty
                         ? () => _copyText(
                               context,
-                              '消耗品型番',
+                              l10n.fieldConsumableCopyLabel,
                               item.consumableModel.trim(),
                             )
                         : null,
@@ -392,48 +409,74 @@ class ItemDetailScreen extends StatelessWidget {
                   if (item.memo.trim().isNotEmpty) ...[
                     const Divider(height: 20),
                     _SpecRow(
-                      label: 'メモ',
+                      label: l10n.fieldMemo,
                       value: item.memo.trim(),
                       stacked: true,
                     ),
                   ],
                   const Divider(height: 24),
-                  const Text(
-                    '消耗品を再購入する',
-                    style: TextStyle(
+                  Text(
+                    l10n.reorderSectionLabel,
+                    style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      if (ecPref != EcPreference.rakuten)
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => _openUrl(
-                              context,
-                              EcLinkService.buildAmazonSearchUri(item),
-                            ),
-                            icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                            label: const Text('Amazonで探す'),
+                  if (l10n.isEn)
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _openUrl(
+                          context,
+                          EcLinkService.buildAmazonSearchUri(
+                            item,
+                            isEnglish: true,
                           ),
                         ),
-                      if (ecPref == EcPreference.both) const SizedBox(width: 10),
-                      if (ecPref != EcPreference.amazon)
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => _openUrl(
-                              context,
-                              EcLinkService.buildRakutenSearchUri(item),
+                        icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                        label: Text(l10n.searchAmazonEn),
+                      ),
+                    )
+                  else
+                    Row(
+                      children: [
+                        if (ecPref != EcPreference.rakuten)
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => _openUrl(
+                                context,
+                                EcLinkService.buildAmazonSearchUri(
+                                  item,
+                                  isEnglish: false,
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.open_in_new_rounded,
+                                size: 16,
+                              ),
+                              label: Text(l10n.searchAmazonJa),
                             ),
-                            icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                            label: const Text('楽天で探す'),
                           ),
-                        ),
-                    ],
-                  ),
+                        if (ecPref == EcPreference.both)
+                          const SizedBox(width: 10),
+                        if (ecPref != EcPreference.amazon)
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => _openUrl(
+                                context,
+                                EcLinkService.buildRakutenSearchUri(item),
+                              ),
+                              icon: const Icon(
+                                Icons.open_in_new_rounded,
+                                size: 16,
+                              ),
+                              label: Text(l10n.searchRakutenJa),
+                            ),
+                          ),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -449,10 +492,10 @@ class ItemDetailScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'メンテナンス履歴',
-                          style: TextStyle(
+                          l10n.historyTitle,
+                          style: const TextStyle(
                             fontSize: 15.5,
                             fontWeight: FontWeight.w700,
                             color: AppColors.textPrimary,
@@ -460,7 +503,7 @@ class ItemDetailScreen extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '全${logs.length}件',
+                        l10n.totalLogsBadge(logs.length),
                         style: const TextStyle(
                           fontSize: 12.5,
                           color: AppColors.textSecondary,
@@ -471,11 +514,11 @@ class ItemDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   if (logs.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Text(
-                        'まだ履歴がありません。下のボタンから最初の完了記録を残せます。',
-                        style: TextStyle(
+                        l10n.emptyHistoryMessage,
+                        style: const TextStyle(
                           fontSize: 13,
                           color: AppColors.textSecondary,
                         ),
@@ -513,11 +556,16 @@ class ItemDetailScreen extends StatelessWidget {
                   onPressed: () =>
                       CompleteMaintenanceSheet.showForItem(context, item),
                   icon: const Icon(Icons.check_rounded, size: 20),
-                  label: const Text('メンテ完了を記録する'),
+                  label: Text(l10n.completeActionCta),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'タップで次回予定日（${ScheduleCalculator.formatSlashDate(nextIfDoneToday)}）を自動設定',
+                  l10n.nextAutoScheduleHint(
+                    ScheduleCalculator.formatDisplayDate(
+                      nextIfDoneToday,
+                      isEnglish: l10n.isEn,
+                    ),
+                  ),
                   style: const TextStyle(
                     fontSize: 11.5,
                     color: AppColors.textSecondary,
@@ -537,6 +585,7 @@ class _SpecRow extends StatelessWidget {
   const _SpecRow({
     required this.label,
     required this.value,
+    this.isPlaceholder = false,
     this.monospace = false,
     this.stacked = false,
     this.onCopy,
@@ -544,16 +593,18 @@ class _SpecRow extends StatelessWidget {
 
   final String label;
   final String value;
+  final bool isPlaceholder;
   final bool monospace;
   final bool stacked;
   final VoidCallback? onCopy;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
     final valueStyle = TextStyle(
       fontSize: 14,
       fontWeight: monospace ? FontWeight.w700 : FontWeight.w500,
-      color: value == '未設定' ? AppColors.textMuted : AppColors.textPrimary,
+      color: isPlaceholder ? AppColors.textMuted : AppColors.textPrimary,
       fontFeatures: AppTextStyles.tabular,
       height: 1.4,
     );
@@ -570,14 +621,18 @@ class _SpecRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: AppColors.border),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.copy_rounded, size: 13, color: AppColors.textSecondary),
-                  SizedBox(width: 4),
+                  const Icon(
+                    Icons.copy_rounded,
+                    size: 13,
+                    color: AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 4),
                   Text(
-                    'コピー',
-                    style: TextStyle(
+                    l10n.copy,
+                    style: const TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textSecondary,
@@ -649,6 +704,7 @@ class _TimelineLogRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
@@ -687,7 +743,10 @@ class _TimelineLogRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      ScheduleCalculator.formatIsoToSlash(log.doneDateIso),
+                      ScheduleCalculator.formatIsoToSlash(
+                        log.doneDateIso,
+                        isEnglish: l10n.isEn,
+                      ),
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,
@@ -721,7 +780,7 @@ class _TimelineLogRow extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 16),
               child: Text(
-                ScheduleCalculator.formatYen(log.costYen),
+                l10n.formatCurrency(log.costYen),
                 style: const TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
@@ -743,6 +802,7 @@ class _LocalPhotosSheet extends StatelessWidget {
   final String itemId;
 
   Future<void> _pick(BuildContext context, ImageSource source) async {
+    final l10n = AppL10n.of(context);
     final store = context.read<MaintenanceStore>();
     try {
       final path = await PhotoStorageService.pickAndSave(source);
@@ -752,7 +812,7 @@ class _LocalPhotosSheet extends StatelessWidget {
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('写真を追加できませんでした。権限をご確認ください')),
+          SnackBar(content: Text(l10n.photoAddError)),
         );
       }
     }
@@ -760,6 +820,7 @@ class _LocalPhotosSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
     final store = context.watch<MaintenanceStore>();
     final item = store.itemById(itemId);
     final photos = item?.photoPaths ?? const <String>[];
@@ -791,10 +852,10 @@ class _LocalPhotosSheet extends StatelessWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      '保証書・領収書写真（端末内保存）',
-                      style: TextStyle(
+                      l10n.photosSheetTitle,
+                      style: const TextStyle(
                         fontSize: 16.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -806,9 +867,12 @@ class _LocalPhotosSheet extends StatelessWidget {
                   ),
                 ],
               ),
-              const Text(
-                '写真はサーバーへ送信されず、この端末のアプリ領域だけに保存されます。',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              Text(
+                l10n.photosPrivacyNote,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
               ),
               const SizedBox(height: 14),
               Row(
@@ -817,7 +881,7 @@ class _LocalPhotosSheet extends StatelessWidget {
                     child: OutlinedButton.icon(
                       onPressed: () => _pick(context, ImageSource.camera),
                       icon: const Icon(Icons.camera_alt_outlined, size: 18),
-                      label: const Text('カメラで撮影'),
+                      label: Text(l10n.takePhoto),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -825,19 +889,19 @@ class _LocalPhotosSheet extends StatelessWidget {
                     child: OutlinedButton.icon(
                       onPressed: () => _pick(context, ImageSource.gallery),
                       icon: const Icon(Icons.photo_library_outlined, size: 18),
-                      label: const Text('写真から選ぶ'),
+                      label: Text(l10n.choosePhoto),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
               if (photos.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 28),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 28),
                   child: Center(
                     child: Text(
-                      '添付された写真はまだありません',
-                      style: TextStyle(
+                      l10n.noPhotosYet,
+                      style: const TextStyle(
                         fontSize: 13,
                         color: AppColors.textSecondary,
                       ),

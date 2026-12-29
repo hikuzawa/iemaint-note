@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/app_l10n.dart';
 import '../models/maintenance_item.dart';
 import '../services/maintenance_store.dart';
 import '../services/schedule_calculator.dart';
@@ -10,7 +11,7 @@ import '../widgets/room_icon.dart';
 import '../widgets/status_badge.dart';
 import 'item_detail_screen.dart';
 
-/// Screen 1 — ホーム画面
+/// Screen 1 — Home Screen
 /// Condition summary card + urgency-sorted maintenance cards with 1-tap complete
 /// button + monthly cost mini card.
 class HomeScreen extends StatelessWidget {
@@ -29,8 +30,9 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
     final store = context.watch<MaintenanceStore>();
-    final summary = store.homeSummary();
+    final summary = store.homeSummary(isEnglish: l10n.isEn);
     final sorted = store.itemsSortedByUrgency();
     final topItems = sorted.take(5).toList();
 
@@ -57,13 +59,13 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '家メンテノート',
-                        style: TextStyle(
+                        l10n.appName,
+                        style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textPrimary,
@@ -71,8 +73,8 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '住まいのホームケア手帳',
-                        style: TextStyle(
+                        l10n.appSubtitle,
+                        style: const TextStyle(
                           fontSize: 12,
                           color: AppColors.textSecondary,
                         ),
@@ -83,7 +85,7 @@ class HomeScreen extends StatelessWidget {
                 Stack(
                   children: [
                     IconButton(
-                      tooltip: '通知設定',
+                      tooltip: l10n.notificationSettingsTooltip,
                       onPressed: onOpenSettingsTab,
                       icon: const Icon(Icons.notifications_none_rounded),
                       style: IconButton.styleFrom(
@@ -120,10 +122,10 @@ class HomeScreen extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            '住まいのコンディション',
-                            style: TextStyle(
+                            l10n.homeConditionTitle,
+                            style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
                               color: AppColors.textPrimary,
@@ -147,9 +149,9 @@ class HomeScreen extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
-                                  '今週やること',
-                                  style: TextStyle(
+                                Text(
+                                  l10n.thisWeekLabel,
+                                  style: const TextStyle(
                                     fontSize: 12.5,
                                     color: AppColors.textSecondary,
                                   ),
@@ -157,6 +159,7 @@ class HomeScreen extends StatelessWidget {
                                 const SizedBox(height: 4),
                                 _CountMetric(
                                   count: summary.thisWeekCount,
+                                  unit: l10n.countUnit(summary.thisWeekCount),
                                   color: summary.thisWeekCount > 0
                                       ? AppColors.dueSoon
                                       : AppColors.primary,
@@ -173,9 +176,9 @@ class HomeScreen extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
-                                  '今月',
-                                  style: TextStyle(
+                                Text(
+                                  l10n.thisMonthLabel,
+                                  style: const TextStyle(
                                     fontSize: 12.5,
                                     color: AppColors.textSecondary,
                                   ),
@@ -183,6 +186,7 @@ class HomeScreen extends StatelessWidget {
                                 const SizedBox(height: 4),
                                 _CountMetric(
                                   count: summary.thisMonthCount,
+                                  unit: l10n.countUnit(summary.thisMonthCount),
                                   color: AppColors.primary,
                                 ),
                               ],
@@ -222,10 +226,10 @@ class HomeScreen extends StatelessWidget {
             // Section Header
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'もうすぐ・要対応',
-                    style: TextStyle(
+                    l10n.upNextSectionTitle,
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                       color: AppColors.textPrimary,
@@ -241,18 +245,18 @@ class HomeScreen extends StatelessWidget {
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'すべて見る',
-                          style: TextStyle(
+                          l10n.viewAll,
+                          style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        SizedBox(width: 2),
-                        Icon(Icons.chevron_right_rounded, size: 17),
+                        const SizedBox(width: 2),
+                        const Icon(Icons.chevron_right_rounded, size: 17),
                       ],
                     ),
                   ),
@@ -289,9 +293,14 @@ class HomeScreen extends StatelessWidget {
 }
 
 class _CountMetric extends StatelessWidget {
-  const _CountMetric({required this.count, required this.color});
+  const _CountMetric({
+    required this.count,
+    required this.unit,
+    required this.color,
+  });
 
   final int count;
+  final String unit;
   final Color color;
 
   @override
@@ -304,10 +313,10 @@ class _CountMetric extends StatelessWidget {
           '$count',
           style: AppTextStyles.metric(28, color: color),
         ),
-        const SizedBox(width: 3),
-        const Text(
-          '件',
-          style: TextStyle(
+        const SizedBox(width: 4),
+        Text(
+          unit,
+          style: const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
             color: AppColors.textSecondary,
@@ -333,15 +342,20 @@ class _HomeTaskCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = ScheduleCalculator.evaluateItem(item);
+    final l10n = AppL10n.of(context);
+    final status =
+        ScheduleCalculator.evaluateItem(item, isEnglish: l10n.isEn);
     final iconColor = StatusBadge.foregroundFor(status.urgency);
     final iconBg = StatusBadge.backgroundFor(status.urgency);
-    final dueText = ScheduleCalculator.formatIsoToShortMonthDay(item.nextDueIso);
+    final dueText = ScheduleCalculator.formatIsoToShortMonthDay(
+      item.nextDueIso,
+      isEnglish: l10n.isEn,
+    );
 
     final subtitleParts = <String>[
-      room.name,
+      l10n.roomName(room),
       if (item.consumableModel.trim().isNotEmpty) item.consumableModel.trim(),
-      '次回 $dueText',
+      l10n.nextDueShort(dueText),
     ];
 
     return Card(
@@ -376,7 +390,7 @@ class _HomeTaskCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      subtitleParts.join('｜'),
+                      subtitleParts.join(l10n.separator),
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,
@@ -401,7 +415,7 @@ class _HomeTaskCard extends StatelessWidget {
                   size: 16,
                   color: AppColors.primary,
                 ),
-                label: const Text('完了'),
+                label: Text(l10n.doneButton),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.primaryDark,
                   backgroundColor: AppColors.primarySoft,
@@ -435,12 +449,7 @@ class _MonthlyCostMiniCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final diff = summary.lastMonthCostDiffYen;
-    final diffLabel = diff == 0
-        ? '前月比 ±¥0'
-        : (diff > 0
-            ? '前月比 +${ScheduleCalculator.formatYen(diff)}'
-            : '前月比 ${ScheduleCalculator.formatYen(diff)}');
+    final l10n = AppL10n.of(context);
 
     return Card(
       child: InkWell(
@@ -468,9 +477,9 @@ class _MonthlyCostMiniCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      '今月の住まい維持費',
-                      style: TextStyle(
+                    Text(
+                      l10n.monthlyCostTitle,
+                      style: const TextStyle(
                         fontSize: 12.5,
                         color: AppColors.textSecondary,
                       ),
@@ -481,11 +490,14 @@ class _MonthlyCostMiniCard extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          ScheduleCalculator.formatYen(summary.thisMonthCostYen),
+                          l10n.formatCurrency(summary.thisMonthCostYen),
                           style: AppTextStyles.metric(20),
                         ),
                         Text(
-                          '${summary.thisMonthCostCount}件・$diffLabel',
+                          l10n.monthlyCostSubtitle(
+                            summary.thisMonthCostCount,
+                            summary.lastMonthCostDiffYen,
+                          ),
                           style: const TextStyle(
                             fontSize: 12,
                             color: AppColors.textSecondary,
@@ -516,6 +528,7 @@ class _EmptyHomeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(22),
@@ -535,19 +548,20 @@ class _EmptyHomeCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            const Text(
-              'まずは定番メンテをまとめて登録',
-              style: TextStyle(
+            Text(
+              l10n.emptyHomeTitle,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
                 fontSize: 15.5,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
-              'エアコン掃除・浄水器・洗濯槽・非常水などを1タップで登録できます。周期や型番はあとから調整可能です。',
+            Text(
+              l10n.emptyHomeBody,
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 12.5,
                 color: AppColors.textSecondary,
                 height: 1.5,
@@ -557,7 +571,7 @@ class _EmptyHomeCard extends StatelessWidget {
             FilledButton.icon(
               onPressed: onStartPresets,
               icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('定番プリセットから始める'),
+              label: Text(l10n.emptyHomeCta),
             ),
           ],
         ),

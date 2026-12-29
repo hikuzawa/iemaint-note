@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/app_l10n.dart';
 import '../models/maintenance_item.dart';
 import '../services/maintenance_store.dart';
 import '../services/schedule_calculator.dart';
@@ -8,8 +9,7 @@ import '../theme/app_theme.dart';
 import '../widgets/complete_maintenance_sheet.dart';
 import 'item_detail_screen.dart';
 
-/// Screen 5 — コストタブ（月間メンテ予定カレンダー＋年間の住まい維持費カテゴリ別グラフ）.
-/// Settings are cleanly separated into Screen 6 (`SettingsScreen`).
+/// Screen 5 — Costs & Calendar tab (monthly schedule calendar + annual cost chart).
 class CostCalendarScreen extends StatefulWidget {
   const CostCalendarScreen({super.key});
 
@@ -56,6 +56,7 @@ class _CostCalendarScreenState extends State<CostCalendarScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
     final store = context.watch<MaintenanceStore>();
     final weekStartSunday = store.settings.weekStartSunday;
     final annual = store.annualCost(_selectedYear);
@@ -89,10 +90,10 @@ class _CostCalendarScreenState extends State<CostCalendarScreen> {
             // Header
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    '維持費・予定',
-                    style: TextStyle(
+                    l10n.costsTitle,
+                    style: const TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
                       color: AppColors.textPrimary,
@@ -120,7 +121,7 @@ class _CostCalendarScreenState extends State<CostCalendarScreen> {
                         padding: EdgeInsets.zero,
                       ),
                       Text(
-                        '$_selectedYear年',
+                        l10n.yearLabel(_selectedYear),
                         style: const TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
@@ -155,7 +156,10 @@ class _CostCalendarScreenState extends State<CostCalendarScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            '${_displayedMonth.year}年${_displayedMonth.month}月',
+                            ScheduleCalculator.formatMonthYear(
+                              _displayedMonth,
+                              isEnglish: l10n.isEn,
+                            ),
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
@@ -209,7 +213,7 @@ class _CostCalendarScreenState extends State<CostCalendarScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            '$_selectedYear年 維持費合計',
+                            l10n.annualCostTotalTitle(_selectedYear),
                             style: const TextStyle(
                               fontSize: 13.5,
                               color: AppColors.textSecondary,
@@ -226,7 +230,7 @@ class _CostCalendarScreenState extends State<CostCalendarScreen> {
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
-                            '全${annual.logCount}件',
+                            l10n.totalEntriesBadge(annual.logCount),
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -239,7 +243,7 @@ class _CostCalendarScreenState extends State<CostCalendarScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      ScheduleCalculator.formatYen(annual.totalYen),
+                      l10n.formatCurrency(annual.totalYen),
                       style: AppTextStyles.metric(30),
                     ),
                     const SizedBox(height: 14),
@@ -265,7 +269,7 @@ class _CostCalendarScreenState extends State<CostCalendarScreen> {
                             const SizedBox(width: 9),
                             Expanded(
                               child: Text(
-                                b.category.label,
+                                l10n.costCategoryLabel(b.category),
                                 style: const TextStyle(
                                   fontSize: 13.5,
                                   color: AppColors.textPrimary,
@@ -273,7 +277,7 @@ class _CostCalendarScreenState extends State<CostCalendarScreen> {
                               ),
                             ),
                             Text(
-                              ScheduleCalculator.formatYen(b.amountYen),
+                              l10n.formatCurrency(b.amountYen),
                               style: const TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
@@ -309,7 +313,7 @@ class _CostCalendarScreenState extends State<CostCalendarScreen> {
               onPressed: () =>
                   CompleteMaintenanceSheet.showStandaloneLog(context),
               icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('修理費・消耗品コストを記録する'),
+              label: Text(l10n.addStandaloneExpenseCta),
               style: OutlinedButton.styleFrom(
                 backgroundColor: AppColors.surface,
                 foregroundColor: AppColors.primaryDark,
@@ -323,7 +327,7 @@ class _CostCalendarScreenState extends State<CostCalendarScreen> {
             Row(
               children: [
                 Text(
-                  '$_selectedYear年の記録',
+                  l10n.yearLogsTitle(_selectedYear),
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -332,7 +336,7 @@ class _CostCalendarScreenState extends State<CostCalendarScreen> {
                 ),
                 const Spacer(),
                 Text(
-                  '${yearLogs.length}件',
+                  l10n.shortCount(yearLogs.length),
                   style: const TextStyle(
                     fontSize: 12.5,
                     color: AppColors.textSecondary,
@@ -343,12 +347,12 @@ class _CostCalendarScreenState extends State<CostCalendarScreen> {
             ),
             const SizedBox(height: 8),
             if (yearLogs.isEmpty)
-              const Card(
+              Card(
                 child: Padding(
-                  padding: EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(18),
                   child: Text(
-                    'この年の記録はまだありません。メンテ完了ボタンや上のボタンから記録できます。',
-                    style: TextStyle(
+                    l10n.emptyYearLogsMessage,
+                    style: const TextStyle(
                       fontSize: 13,
                       color: AppColors.textSecondary,
                     ),
@@ -382,7 +386,7 @@ class _CostCalendarScreenState extends State<CostCalendarScreen> {
                           ),
                         ),
                         subtitle: Text(
-                          '${ScheduleCalculator.formatIsoToSlash(yearLogs[i].doneDateIso)}｜${yearLogs[i].costCategory.label}',
+                          '${ScheduleCalculator.formatIsoToSlash(yearLogs[i].doneDateIso, isEnglish: l10n.isEn)}${l10n.separator}${l10n.costCategoryLabel(yearLogs[i].costCategory)}',
                           style: const TextStyle(
                             fontSize: 12,
                             color: AppColors.textSecondary,
@@ -390,7 +394,7 @@ class _CostCalendarScreenState extends State<CostCalendarScreen> {
                           ),
                         ),
                         trailing: Text(
-                          ScheduleCalculator.formatYen(yearLogs[i].costYen),
+                          l10n.formatCurrency(yearLogs[i].costYen),
                           style: const TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w700,
@@ -434,17 +438,18 @@ class _MonthCalendarGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final weekdays = weekStartSunday
-        ? const ['日', '月', '火', '水', '木', '金', '土']
-        : const ['月', '火', '水', '木', '金', '土', '日'];
+    final l10n = AppL10n.of(context);
+    final weekdays = l10n.weekdays(sundayFirst: weekStartSunday);
 
     final firstOfMonth = DateTime(displayedMonth.year, displayedMonth.month, 1);
     final leadingEmpty = weekStartSunday
         ? firstOfMonth.weekday % 7
         : (firstOfMonth.weekday - 1);
     final gridStart = firstOfMonth.subtract(Duration(days: leadingEmpty));
-    final daysInThisMonth =
-        ScheduleCalculator.daysInMonth(displayedMonth.year, displayedMonth.month);
+    final daysInThisMonth = ScheduleCalculator.daysInMonth(
+      displayedMonth.year,
+      displayedMonth.month,
+    );
     final totalCells = ((leadingEmpty + daysInThisMonth + 6) ~/ 7) * 7;
     final rows = totalCells ~/ 7;
 
@@ -575,14 +580,13 @@ class _SelectedDayAgenda extends StatelessWidget {
   final List<MaintenanceLog> logs;
   final ValueChanged<String> onOpenItem;
 
-  String _weekdayLabel(DateTime d) {
-    const names = ['月', '火', '水', '木', '金', '土', '日'];
-    return names[d.weekday - 1];
-  }
-
   @override
   Widget build(BuildContext context) {
-    final header = '${date.month}/${date.day}（${_weekdayLabel(date)}）';
+    final l10n = AppL10n.of(context);
+    final header = ScheduleCalculator.formatMonthDayWeekday(
+      date,
+      isEnglish: l10n.isEn,
+    );
     final hasEvents = dueItems.isNotEmpty || logs.isNotEmpty;
 
     return Container(
@@ -594,7 +598,7 @@ class _SelectedDayAgenda extends StatelessWidget {
       ),
       child: !hasEvents
           ? Text(
-              '$header 予定・記録なし',
+              l10n.agendaNoEvents(header),
               style: const TextStyle(
                 fontSize: 12.5,
                 color: AppColors.textSecondary,
@@ -621,7 +625,7 @@ class _SelectedDayAgenda extends StatelessWidget {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              '$header 予定：${item.name}',
+                              l10n.agendaDueItem(header, item.name),
                               style: const TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
@@ -649,7 +653,11 @@ class _SelectedDayAgenda extends StatelessWidget {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            '$header 記録：${log.title}（${ScheduleCalculator.formatYen(log.costYen)}）',
+                            l10n.agendaLogItem(
+                              header,
+                              log.title,
+                              l10n.formatCurrency(log.costYen),
+                            ),
                             style: const TextStyle(
                               fontSize: 12.5,
                               color: AppColors.textPrimary,

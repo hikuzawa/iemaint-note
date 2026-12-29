@@ -3,13 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../data/preset_catalog.dart';
+import '../l10n/app_l10n.dart';
 import '../models/maintenance_item.dart';
 import '../services/maintenance_store.dart';
 import '../services/schedule_calculator.dart';
 import '../theme/app_theme.dart';
 import '../widgets/room_icon.dart';
 
-/// Screen 4 — 定番プリセットからクイック追加シート (also handles custom add & edit).
+/// Screen 4 — Quick-add presets modal sheet (also handles custom add & edit).
 class AddItemSheet extends StatefulWidget {
   const AddItemSheet({
     super.key,
@@ -129,26 +130,28 @@ class _AddItemSheetState extends State<AddItemSheet> {
   }
 
   Future<void> _registerPresets() async {
+    final l10n = AppL10n.of(context);
     final chosen = [
       for (final p in kMaintenancePresets)
         if (_selectedPresetKeys.contains(p.key)) p,
     ];
     if (chosen.isEmpty) return;
     final store = context.read<MaintenanceStore>();
-    final added = await store.addPresets(chosen);
+    final added = await store.addPresets(chosen, isEnglish: l10n.isEn);
     if (mounted) {
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$added件のメンテ項目を登録しました')),
+        SnackBar(content: Text(l10n.addedPresetsSnackbar(added))),
       );
     }
   }
 
   Future<void> _saveCustom() async {
+    final l10n = AppL10n.of(context);
     final name = _nameController.text.trim();
     if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('項目名を入力してください')),
+        SnackBar(content: Text(l10n.enterNameError)),
       );
       return;
     }
@@ -207,7 +210,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
       initialDate: _nextDueDate,
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
-      locale: const Locale('ja', 'JP'),
+      locale: Localizations.localeOf(context),
     );
     if (picked != null) {
       setState(() => _nextDueDate = ScheduleCalculator.dateOnly(picked));
@@ -217,10 +220,11 @@ class _AddItemSheetState extends State<AddItemSheet> {
   Future<void> _pickWarrantyEnd() async {
     final picked = await showDatePicker(
       context: context,
-      initialDate: _warrantyEndDate ?? DateTime.now().add(const Duration(days: 365)),
+      initialDate:
+          _warrantyEndDate ?? DateTime.now().add(const Duration(days: 365)),
       firstDate: DateTime(2015),
       lastDate: DateTime(2100),
-      locale: const Locale('ja', 'JP'),
+      locale: Localizations.localeOf(context),
     );
     if (picked != null) {
       setState(() => _warrantyEndDate = ScheduleCalculator.dateOnly(picked));
@@ -229,6 +233,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
     final store = context.watch<MaintenanceStore>();
     final rooms = store.settings.rooms;
     if (!rooms.any((r) => r.id == _roomId) && rooms.isNotEmpty) {
@@ -265,7 +270,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
                 const SizedBox(width: 28),
                 Expanded(
                   child: Text(
-                    _isEditing ? 'アイテムを編集' : 'メンテ項目を追加',
+                    _isEditing ? l10n.editItemTitle : l10n.addItemTitle,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 18,
@@ -297,12 +302,12 @@ class _AddItemSheetState extends State<AddItemSheet> {
                 child: Row(
                   children: [
                     _SegmentButton(
-                      label: '定番プリセット',
+                      label: l10n.tabPresets,
                       active: !_isCustomTab,
                       onTap: () => setState(() => _isCustomTab = false),
                     ),
                     _SegmentButton(
-                      label: 'カスタムで追加',
+                      label: l10n.tabCustom,
                       active: _isCustomTab,
                       onTap: () => setState(() => _isCustomTab = true),
                     ),
@@ -315,8 +320,8 @@ class _AddItemSheetState extends State<AddItemSheet> {
             child: Padding(
               padding: EdgeInsets.only(bottom: bottomInset),
               child: _isCustomTab
-                  ? _buildCustomForm(rooms)
-                  : _buildPresetList(store, visiblePresets),
+                  ? _buildCustomForm(l10n, rooms)
+                  : _buildPresetList(l10n, store, visiblePresets),
             ),
           ),
 
@@ -333,7 +338,11 @@ class _AddItemSheetState extends State<AddItemSheet> {
                 child: _isCustomTab
                     ? FilledButton(
                         onPressed: _saveCustom,
-                        child: Text(_isEditing ? '変更を保存する' : 'この項目を登録する'),
+                        child: Text(
+                          _isEditing
+                              ? l10n.saveItemChangesCta
+                              : l10n.addCustomItemCta,
+                        ),
                       )
                     : FilledButton(
                         onPressed: _selectedPresetKeys.isEmpty
@@ -341,8 +350,10 @@ class _AddItemSheetState extends State<AddItemSheet> {
                             : _registerPresets,
                         child: Text(
                           _selectedPresetKeys.isEmpty
-                              ? '登録する項目を選んでください'
-                              : '選択した${_selectedPresetKeys.length}件をまとめて登録',
+                              ? l10n.selectAtLeastOnePreset
+                              : l10n.addSelectedPresetsCta(
+                                  _selectedPresetKeys.length,
+                                ),
                         ),
                       ),
               ),
@@ -354,15 +365,16 @@ class _AddItemSheetState extends State<AddItemSheet> {
   }
 
   Widget _buildPresetList(
+    AppL10n l10n,
     MaintenanceStore store,
     List<PresetTemplate> presets,
   ) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
       children: [
-        const Text(
-          'よく使われる家メンテを選んで一括登録。周期はあとから調整できます。',
-          style: TextStyle(
+        Text(
+          l10n.presetsIntro,
+          style: const TextStyle(
             fontSize: 13,
             color: AppColors.textSecondary,
             height: 1.45,
@@ -373,8 +385,8 @@ class _AddItemSheetState extends State<AddItemSheet> {
           children: [
             Text(
               _showAllPresets
-                  ? 'すべての定番（${kMaintenancePresets.length}件）'
-                  : 'よく選ばれる定番（${presets.length}件）',
+                  ? l10n.allPresetsHeader(kMaintenancePresets.length)
+                  : l10n.popularPresetsHeader(presets.length),
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
@@ -389,7 +401,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                '${_selectedPresetKeys.length}件選択中',
+                l10n.selectedCountBadge(_selectedPresetKeys.length),
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -423,7 +435,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
             onPressed: () => setState(() => _showAllPresets = true),
             icon: const Icon(Icons.expand_more_rounded),
             label: Text(
-              '他の定番プリセットも見る（残り${kMaintenancePresets.length - presets.length}件）',
+              l10n.showMorePresets(kMaintenancePresets.length - presets.length),
             ),
             style: TextButton.styleFrom(foregroundColor: AppColors.primary),
           ),
@@ -431,24 +443,27 @@ class _AddItemSheetState extends State<AddItemSheet> {
     );
   }
 
-  Widget _buildCustomForm(List<RoomDefinition> rooms) {
+  Widget _buildCustomForm(AppL10n l10n, List<RoomDefinition> rooms) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       children: [
         TextField(
           controller: _nameController,
-          decoration: const InputDecoration(
-            labelText: '項目名 *',
-            hintText: '例: リビング エアコンフィルター',
+          decoration: InputDecoration(
+            labelText: l10n.formNameLabel,
+            hintText: l10n.formNameHint,
           ),
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           initialValue: _roomId,
-          decoration: const InputDecoration(labelText: '場所・カテゴリ'),
+          decoration: InputDecoration(labelText: l10n.formRoomLabel),
           items: [
             for (final room in rooms)
-              DropdownMenuItem(value: room.id, child: Text(room.name)),
+              DropdownMenuItem(
+                value: room.id,
+                child: Text(l10n.roomName(room)),
+              ),
           ],
           onChanged: (v) {
             if (v != null) setState(() => _roomId = v);
@@ -463,7 +478,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
                 controller: _cycleValueController,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(labelText: '周期'),
+                decoration: InputDecoration(labelText: l10n.formCycleLabel),
               ),
             ),
             const SizedBox(width: 10),
@@ -471,10 +486,13 @@ class _AddItemSheetState extends State<AddItemSheet> {
               flex: 3,
               child: DropdownButtonFormField<CycleUnit>(
                 initialValue: _cycleUnit,
-                decoration: const InputDecoration(labelText: '単位'),
+                decoration: InputDecoration(labelText: l10n.formUnitLabel),
                 items: [
                   for (final u in CycleUnit.values)
-                    DropdownMenuItem(value: u, child: Text(u.everyLabel)),
+                    DropdownMenuItem(
+                      value: u,
+                      child: Text(l10n.cycleUnitOptionLabel(u)),
+                    ),
                 ],
                 onChanged: (v) {
                   if (v != null) setState(() => _cycleUnit = v);
@@ -488,12 +506,15 @@ class _AddItemSheetState extends State<AddItemSheet> {
           onTap: _pickNextDue,
           borderRadius: BorderRadius.circular(12),
           child: InputDecorator(
-            decoration: const InputDecoration(
-              labelText: '次回予定日',
-              suffixIcon: Icon(Icons.calendar_today_outlined, size: 18),
+            decoration: InputDecoration(
+              labelText: l10n.formNextDueLabel,
+              suffixIcon: const Icon(Icons.calendar_today_outlined, size: 18),
             ),
             child: Text(
-              ScheduleCalculator.formatSlashDate(_nextDueDate),
+              ScheduleCalculator.formatDisplayDate(
+                _nextDueDate,
+                isEnglish: l10n.isEn,
+              ),
               style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
@@ -503,9 +524,9 @@ class _AddItemSheetState extends State<AddItemSheet> {
           ),
         ),
         const SizedBox(height: 16),
-        const Text(
-          '型番・保証メモ（任意）',
-          style: TextStyle(
+        Text(
+          l10n.formModelSection,
+          style: const TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,
             color: AppColors.textSecondary,
@@ -514,25 +535,25 @@ class _AddItemSheetState extends State<AddItemSheet> {
         const SizedBox(height: 8),
         TextField(
           controller: _manufacturerController,
-          decoration: const InputDecoration(
-            labelText: 'メーカー',
-            hintText: '例: パナソニック (Panasonic)',
+          decoration: InputDecoration(
+            labelText: l10n.fieldManufacturer,
+            hintText: l10n.formManufacturerHint,
           ),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: _modelController,
-          decoration: const InputDecoration(
-            labelText: '本体型番',
-            hintText: '例: CS-X403D2-W',
+          decoration: InputDecoration(
+            labelText: l10n.fieldModelNumber,
+            hintText: l10n.formModelHint,
           ),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: _consumableController,
-          decoration: const InputDecoration(
-            labelText: '適合消耗品・フィルター型番',
-            hintText: '例: CZ-SAF14（空気清浄フィルター）',
+          decoration: InputDecoration(
+            labelText: l10n.fieldConsumableModel,
+            hintText: l10n.formConsumableHint,
           ),
         ),
         const SizedBox(height: 12),
@@ -541,7 +562,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
           borderRadius: BorderRadius.circular(12),
           child: InputDecorator(
             decoration: InputDecoration(
-              labelText: '保証終了日（任意）',
+              labelText: l10n.formWarrantyEndLabel,
               suffixIcon: _warrantyEndDate != null
                   ? IconButton(
                       onPressed: () => setState(() => _warrantyEndDate = null),
@@ -551,8 +572,11 @@ class _AddItemSheetState extends State<AddItemSheet> {
             ),
             child: Text(
               _warrantyEndDate == null
-                  ? '未設定'
-                  : ScheduleCalculator.formatSlashDate(_warrantyEndDate!),
+                  ? l10n.notSet
+                  : ScheduleCalculator.formatDisplayDate(
+                      _warrantyEndDate!,
+                      isEnglish: l10n.isEn,
+                    ),
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
@@ -567,10 +591,13 @@ class _AddItemSheetState extends State<AddItemSheet> {
         const SizedBox(height: 12),
         DropdownButtonFormField<CostCategory>(
           initialValue: _costCategory,
-          decoration: const InputDecoration(labelText: '標準の費用カテゴリ'),
+          decoration: InputDecoration(labelText: l10n.formCostCategoryLabel),
           items: [
             for (final c in CostCategory.values)
-              DropdownMenuItem(value: c, child: Text(c.label)),
+              DropdownMenuItem(
+                value: c,
+                child: Text(l10n.costCategoryLabel(c)),
+              ),
           ],
           onChanged: (v) {
             if (v != null) setState(() => _costCategory = v);
@@ -580,9 +607,9 @@ class _AddItemSheetState extends State<AddItemSheet> {
         TextField(
           controller: _memoController,
           maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: 'メモ',
-            hintText: '例: お掃除ロボ付き／ダストボックスは手動確認',
+          decoration: InputDecoration(
+            labelText: l10n.fieldMemo,
+            hintText: l10n.formMemoHint,
           ),
         ),
       ],
@@ -644,6 +671,7 @@ class _PresetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
     return InkWell(
       onTap: onToggle,
       borderRadius: BorderRadius.circular(14),
@@ -692,7 +720,7 @@ class _PresetCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    preset.name,
+                    preset.localizedName(isEnglish: l10n.isEn),
                     style: const TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
@@ -704,8 +732,13 @@ class _PresetCard extends StatelessWidget {
                     spacing: 6,
                     runSpacing: 4,
                     children: [
-                      _MiniTag(label: preset.cycleLabel),
-                      _MiniTag(label: room.shortName),
+                      _MiniTag(
+                        label: l10n.cycleLabel(
+                          preset.cycleValue,
+                          preset.cycleUnit,
+                        ),
+                      ),
+                      _MiniTag(label: l10n.roomShortName(room)),
                     ],
                   ),
                 ],

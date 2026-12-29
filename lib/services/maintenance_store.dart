@@ -133,11 +133,12 @@ class MaintenanceStore extends ChangeNotifier {
       _logs.where((l) => l.itemId == itemId).toList()
         ..sort((a, b) => b.doneDateIso.compareTo(a.doneDateIso));
 
-  HomeConditionSummary homeSummary({DateTime? now}) =>
+  HomeConditionSummary homeSummary({DateTime? now, bool isEnglish = false}) =>
       ScheduleCalculator.computeHomeSummary(
         items: _items,
         logs: _logs,
         now: now,
+        isEnglish: isEnglish,
       );
 
   AnnualCostSummary annualCost(int year) =>
@@ -151,7 +152,11 @@ class MaintenanceStore extends ChangeNotifier {
     await _syncNotifications();
   }
 
-  Future<int> addPresets(List<PresetTemplate> templates, {DateTime? now}) async {
+  Future<int> addPresets(
+    List<PresetTemplate> templates, {
+    DateTime? now,
+    bool isEnglish = false,
+  }) async {
     if (templates.isEmpty) return 0;
     final today = ScheduleCalculator.dateOnly(now ?? DateTime.now());
     final createdAt = DateTime.now().toIso8601String();
@@ -165,14 +170,14 @@ class MaintenanceStore extends ChangeNotifier {
       created.add(
         MaintenanceItem(
           id: _nextId('item'),
-          name: t.name,
+          name: t.localizedName(isEnglish: isEnglish),
           roomId: t.roomId,
           cycleValue: t.cycleValue,
           cycleUnit: t.cycleUnit,
           nextDueIso: ScheduleCalculator.formatIsoDate(nextDue),
-          searchKeyword: t.searchKeyword,
+          searchKeyword: t.localizedSearchKeyword(isEnglish: isEnglish),
           defaultCostCategory: t.defaultCostCategory,
-          memo: t.memo,
+          memo: t.localizedMemo(isEnglish: isEnglish),
           createdAtIso: createdAt,
         ),
       );
@@ -314,7 +319,7 @@ class MaintenanceStore extends ChangeNotifier {
     final room = RoomDefinition(
       id: _nextId('room'),
       name: trimmed,
-      shortName: trimmed.length > 5 ? trimmed.substring(0, 5) : trimmed,
+      shortName: trimmed.length > 12 ? trimmed.substring(0, 12) : trimmed,
       iconKey: 'custom',
       isBuiltIn: false,
     );
@@ -329,7 +334,7 @@ class MaintenanceStore extends ChangeNotifier {
         if (r.id == roomId)
           r.copyWith(
             name: trimmed,
-            shortName: trimmed.length > 5 ? trimmed.substring(0, 5) : trimmed,
+            shortName: trimmed.length > 12 ? trimmed.substring(0, 12) : trimmed,
           )
         else
           r,
@@ -348,8 +353,11 @@ class MaintenanceStore extends ChangeNotifier {
     await updateSettings(_settings.copyWith(rooms: remaining));
   }
 
-  String exportCsv() =>
-      CsvBackupService.exportCsv(items: _items, logs: _logs);
+  String exportCsv({bool isEnglish = false}) => CsvBackupService.exportCsv(
+        items: _items,
+        logs: _logs,
+        isEnglish: isEnglish,
+      );
 
   Future<CsvBackupData> importCsv(String raw) async {
     final data = CsvBackupService.parseCsv(raw);

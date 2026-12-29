@@ -1,0 +1,5 @@
+"CFBundleDisplayName" = "家メンテノート";
+"CFBundleName" = "家メンテノート";
+"NSCameraUsageDescription" = "保証書や領収書、型番ラベルの写真を撮影して端末内に保存するために使用します。";
+"NSPhotoLibraryUsageDescription" = "保証書や領収書の写真をアイテムに添付して端末内に保存するために使用します。";
+"NSUserTrackingUsageDescription" = "アプリの無料提供を継続するため、お客様に関連性の高い広告を表示する目的で使用されます。許可しない場合もすべてのメンテナンス記録・型番メモ機能をご利用いただけます。";

@@ -19,11 +19,38 @@ class NotificationService {
   static const int _baseNotifId = 2000;
   static const int _overdueSummaryId = 1999;
 
+  static bool _resolveIsEnglish(AppSettings settings) {
+    return switch (settings.language) {
+      AppLanguage.ja => false,
+      AppLanguage.en => true,
+      AppLanguage.system =>
+        PlatformDispatcher.instance.locale.languageCode != 'ja',
+    };
+  }
+
+  static String _resolveTimeZoneName() {
+    final offsetHours = DateTime.now().timeZoneOffset.inHours;
+    return switch (offsetHours) {
+      9 => 'Asia/Tokyo',
+      -5 => 'America/New_York',
+      -6 => 'America/Chicago',
+      -7 => 'America/Denver',
+      -8 => 'America/Los_Angeles',
+      -4 => 'America/New_York',
+      0 => 'Europe/London',
+      1 => 'Europe/Berlin',
+      2 => 'Europe/Athens',
+      8 => 'Asia/Singapore',
+      10 => 'Australia/Sydney',
+      _ => 'UTC',
+    };
+  }
+
   static Future<void> init() async {
     if (_initialized || kIsWeb) return;
     try {
       tzdata.initializeTimeZones();
-      tz.setLocalLocation(tz.getLocation('Asia/Tokyo'));
+      tz.setLocalLocation(tz.getLocation(_resolveTimeZoneName()));
       const darwinSettings = DarwinInitializationSettings(
         requestAlertPermission: false,
         requestBadgePermission: false,
@@ -65,6 +92,7 @@ class NotificationService {
       await _plugin.cancelAll();
       if (!settings.notificationsEnabled) return;
 
+      final isEnglish = _resolveIsEnglish(settings);
       final now = tz.TZDateTime.now(tz.local);
       final today = ScheduleCalculator.dateOnly(now);
       const details = NotificationDetails(
@@ -98,10 +126,17 @@ class NotificationService {
             settings.reminderHour,
           );
           if (preAt.isAfter(now)) {
+            final days = settings.preReminderDays;
             candidates.add((
               at: preAt,
-              title: 'もうすぐ：${item.name}',
-              body: 'あと${settings.preReminderDays}日で予定日です。消耗品の型番も確認できます。',
+              title: isEnglish
+                  ? 'Upcoming: ${item.name}'
+                  : 'もうすぐ：${item.name}',
+              body: isEnglish
+                  ? (days == 1
+                      ? 'Due in 1 day. Check saved part numbers anytime.'
+                      : 'Due in $days days. Check saved part numbers anytime.')
+                  : 'あと$days日で予定日です。消耗品の型番も確認できます。',
             ));
           }
         }
@@ -116,8 +151,12 @@ class NotificationService {
         if (dueAt.isAfter(now)) {
           candidates.add((
             at: dueAt,
-            title: '本日のお手入れ：${item.name}',
-            body: '完了したら1タップで次回予定日を自動更新できます。',
+            title: isEnglish
+                ? 'Due today: ${item.name}'
+                : '本日のお手入れ：${item.name}',
+            body: isEnglish
+                ? 'Tap Done to automatically schedule your next reminder.'
+                : '完了したら1タップで次回予定日を自動更新できます。',
           ));
         }
       }
@@ -134,8 +173,12 @@ class NotificationService {
         if (reNotifyAt.isAfter(now)) {
           await _plugin.zonedSchedule(
             _overdueSummaryId,
-            '期限を過ぎたお手入れがあります',
-            '家メンテノートに$overdueCount件の要確認項目があります。',
+            isEnglish ? 'Overdue home maintenance' : '期限を過ぎたお手入れがあります',
+            isEnglish
+                ? (overdueCount == 1
+                    ? 'You have 1 overdue task in HomeCare Note.'
+                    : 'You have $overdueCount overdue tasks in HomeCare Note.')
+                : '家メンテノートに$overdueCount件の要確認項目があります。',
             reNotifyAt,
             details,
             androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,

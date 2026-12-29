@@ -3,13 +3,14 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>ja</string>
+	<string>en</string>
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>ja</string>
+		<string>en</string>
 	</array>
 	<key>CFBundleDisplayName</key>
-	<string>家メンテノート</string>
+	<string>HomeCare Note</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -17,7 +18,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>家メンテノート</string>
+	<string>HomeCare Note</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -52,11 +53,11 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>保証書や領収書、型番ラベルの写真を撮影して端末内に保存するために使用します。</string>
+	<string>Used to take photos of warranties, receipts, and model labels and save them locally on your device.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>保証書や領収書の写真をアイテムに添付して端末内に保存するために使用します。</string>
+	<string>Used to attach warranty and receipt photos to items and save them locally on your device.</string>
 	<key>NSUserTrackingUsageDescription</key>
-	<string>アプリの無料提供を継続するため、お客様に関連性の高い広告を表示する目的で使用されます。許可しない場合もすべてのメンテナンス記録・型番メモ機能をご利用いただけます。</string>
+	<string>Used to show more relevant ads so the app can remain free. Even if you decline, all maintenance logs and model memo features remain fully available.</string>
 	<!-- AdMob App ID: replace with production ca-app-pub-xxxxxxxxxxxxxxxx~... once registered in AdMob -->
 	<key>GADApplicationIdentifier</key>
 	<string>ca-app-pub-3940256099942544~1458002511</string>

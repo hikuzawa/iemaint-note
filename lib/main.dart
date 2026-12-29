@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
+import 'l10n/app_l10n.dart';
 import 'screens/main_shell.dart';
 import 'services/ad_service.dart';
 import 'services/maintenance_store.dart';
@@ -31,11 +32,13 @@ class IeMaintNoteApp extends StatelessWidget {
     required this.store,
     required this.pro,
     this.enableAds = true,
+    this.locale,
   });
 
   final MaintenanceStore store;
   final ProController pro;
   final bool enableAds;
+  final Locale? locale;
 
   @override
   Widget build(BuildContext context) {
@@ -44,18 +47,26 @@ class IeMaintNoteApp extends StatelessWidget {
         ChangeNotifierProvider<MaintenanceStore>.value(value: store),
         ChangeNotifierProvider<ProController>.value(value: pro),
       ],
-      child: MaterialApp(
-        title: '家メンテノート',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.buildLight(),
-        locale: const Locale('ja', 'JP'),
-        supportedLocales: const [Locale('ja', 'JP')],
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        home: MainShell(enableAds: enableAds),
+      child: Consumer<MaintenanceStore>(
+        builder: (context, currentStore, _) {
+          final effectiveLocale =
+              locale ?? AppL10n.localeOverrideFor(currentStore.settings.language);
+          return MaterialApp(
+            onGenerateTitle: (context) => AppL10n.of(context).appName,
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.buildLight(),
+            locale: effectiveLocale,
+            supportedLocales: AppL10n.supportedLocales,
+            localeResolutionCallback: AppL10n.resolveLocale,
+            localizationsDelegates: const [
+              AppL10n.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: MainShell(enableAds: enableAds),
+          );
+        },
       ),
     );
   }

@@ -1,0 +1,5 @@
+"CFBundleDisplayName" = "HomeCare Note";
+"CFBundleName" = "HomeCare Note";
+"NSCameraUsageDescription" = "Used to take photos of warranties, receipts, and model labels and save them locally on your device.";
+"NSPhotoLibraryUsageDescription" = "Used to attach warranty and receipt photos to items and save them locally on your device.";
+"NSUserTrackingUsageDescription" = "Used to show more relevant ads so the app can remain free. Even if you decline, all maintenance logs and model memo features remain fully available.";
